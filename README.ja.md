@@ -4,7 +4,7 @@
 
 『Grand Theft Auto VI』（Scarlett、`game_scarlett_master.exe`、PE タイムスタンプ `0x6AF783D4`）の**ネイティブ対話字幕**を、HUD を上から重ねるのではなくゲーム自身が描画するテキストごと翻訳に置き換える ASI プラグインです。
 
-現在のバージョン：**v0.4.8** → [リリースをダウンロード](https://github.com/renyoutianming/GtaNativeSub/releases/latest)
+現在のバージョン：**v0.4.8** → [リリースをダウンロード](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest)
 
 > シングルプレイ専用のテキスト置換 MOD です。Rockstar Games / Take-Two Interactive とは無関係で、ゲーム本体やゲームリソースは含みません。マルチプレイやアンチチート環境では使用しないでください。
 
@@ -67,7 +67,7 @@ VISE 互換のホスト（Vodka 系 runner の `plugins\`、または ViceHook /
 
 ## インストール
 
-[Releases](https://github.com/renyoutianming/GtaNativeSub/releases/latest) から `GtaNativeSub-0.4.8-scarlett-6AF783D4.zip` を取得し、展開先で実行します。
+[Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) から `GtaNativeSub-0.4.8-scarlett-6AF783D4.zip` を取得し、展開先で実行します。
 
 ```powershell
 # まずドライラン：ローダー・ゲームビルド・パッケージ整合性を検証し、書き込み先を表示

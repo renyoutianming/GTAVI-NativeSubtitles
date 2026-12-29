@@ -4,7 +4,7 @@
 
 *Grand Theft Auto VI*(Scarlett, `game_scarlett_master.exe`, PE 타임스탬프 `0x6AF783D4`)의 **네이티브 대사 자막**을 HUD를 위에 덧그리는 대신 게임이 직접 그리는 텍스트 자체를 번역으로 바꾸는 ASI 플러그인입니다.
 
-현재 버전: **v0.4.8** → [릴리스 다운로드](https://github.com/renyoutianming/GtaNativeSub/releases/latest)
+현재 버전: **v0.4.8** → [릴리스 다운로드](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest)
 
 > 싱글 플레이 전용 텍스트 치환 모드입니다. Rockstar Games / Take-Two Interactive와 무관하며 게임 실행 파일이나 게임 리소스를 포함하지 않습니다. 멀티플레이·안티치트 환경에서는 사용하지 마세요.
 
@@ -67,7 +67,7 @@ VISE 호환 호스트(Vodka 계열 러너의 `plugins\`, 또는 ViceHook / LARP�
 
 ## 설치
 
-[Releases](https://github.com/renyoutianming/GtaNativeSub/releases/latest)에서 `GtaNativeSub-0.4.8-scarlett-6AF783D4.zip`을 받아 압축을 푼 뒤 실행합니다.
+[Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest)에서 `GtaNativeSub-0.4.8-scarlett-6AF783D4.zip`을 받아 압축을 푼 뒤 실행합니다.
 
 ```powershell
 # 먼저 드라이런: 로더, 게임 빌드, 패키지 무결성을 검증하고 기록될 경로를 출력

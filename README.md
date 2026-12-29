@@ -2,7 +2,7 @@
 
 **简体中文** · [English](README.en.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md)
 
-> 下载：[GitHub Releases](https://github.com/renyoutianming/GtaNativeSub/releases/latest) · 贡献者：[`CONTRIBUTORS.md`](CONTRIBUTORS.md) · 调用与参考的库：[`docs/REFERENCES.md`](docs/REFERENCES.md) · 翻译来源：[LocalizationPlus](#翻译来源)
+> 下载：[GitHub Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) · 贡献者：[`CONTRIBUTORS.md`](CONTRIBUTORS.md) · 调用与参考的库：[`docs/REFERENCES.md`](docs/REFERENCES.md) · 翻译来源：[LocalizationPlus](#翻译来源)
 
 把 **游戏原生字幕** 的文本替换成简体中文，而不是在画面上另叠一层 HUD 字幕。
 

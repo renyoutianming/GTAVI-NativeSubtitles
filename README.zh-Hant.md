@@ -4,7 +4,7 @@
 
 把《Grand Theft Auto VI》（Scarlett 版，`game_scarlett_master.exe`，PE 時間戳 `0x6AF783D4`）的**原生對白字幕**替換成譯文——直接改遊戲自己渲染的字串，而不是在畫面上另外疊一層 HUD 字幕。
 
-目前版本：**v0.4.8** → [下載發布包](https://github.com/renyoutianming/GtaNativeSub/releases/latest)
+目前版本：**v0.4.8** → [下載發布包](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest)
 
 > 本專案是單人模式的文字替換 mod，與 Rockstar Games、Take-Two Interactive 沒有關聯，也不包含遊戲本體或遊戲資源檔；請勿在多人遊戲或反作弊環境中使用。
 
@@ -67,7 +67,7 @@ GtaNativeSub 是一個 ASI 外掛，由相容 VISE 的宿主載入（Vodka 系 r
 
 ## 安裝
 
-從 [Releases](https://github.com/renyoutianming/GtaNativeSub/releases/latest) 下載 `GtaNativeSub-0.4.8-scarlett-6AF783D4.zip`，然後在解壓後的目錄執行：
+從 [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) 下載 `GtaNativeSub-0.4.8-scarlett-6AF783D4.zip`，然後在解壓後的目錄執行：
 
 ```powershell
 # 先預演：校驗載入器、遊戲版本與發布包完整性，列出將寫入的路徑

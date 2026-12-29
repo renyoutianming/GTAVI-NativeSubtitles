@@ -4,7 +4,7 @@
 
 Replace the **native dialogue subtitles** of *Grand Theft Auto VI* (Scarlett, build `game_scarlett_master.exe` PE timestamp `0x6AF783D4`) with translations — by changing the text the game itself renders, not by drawing a second HUD on top of it.
 
-Current release: **v0.4.8** → [Download the release package](https://github.com/renyoutianming/GtaNativeSub/releases/latest)
+Current release: **v0.4.8** → [Download the release package](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest)
 
 > This is a single-player text-replacement mod. It is not affiliated with or endorsed by Rockstar Games or Take-Two Interactive, ships no game executable or game resource files, and must not be used in multiplayer / anti-cheat environments.
 
@@ -67,7 +67,7 @@ Everything is configurable in-game without restarting: press **F8** (rebindable)
 
 ## Install
 
-Download `GtaNativeSub-0.4.8-scarlett-6AF783D4.zip` from [Releases](https://github.com/renyoutianming/GtaNativeSub/releases/latest) and either:
+Download `GtaNativeSub-0.4.8-scarlett-6AF783D4.zip` from [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) and either:
 
 ```powershell
 # Dry run first: verifies loader, game build, package integrity and lists target paths

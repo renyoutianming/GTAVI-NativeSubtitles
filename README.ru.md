@@ -4,7 +4,7 @@
 
 Плагин ASI для *Grand Theft Auto VI* (Scarlett, `game_scarlett_master.exe`, PE-метка времени `0x6AF783D4`), который заменяет **нативные субтитры диалогов** переводом, изменяя сам текст, который рисует игра, а не накладывая поверх ещё один HUD.
 
-Текущая версия: **v0.4.8** → [Скачать релиз](https://github.com/renyoutianming/GtaNativeSub/releases/latest)
+Текущая версия: **v0.4.8** → [Скачать релиз](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest)
 
 > Это мод для одиночной игры, только замена текста. Он не связан с Rockstar Games и Take-Two Interactive, не содержит исполняемых файлов или ресурсов игры; не используйте его в мультиплеере и в средах с античитом.
 
@@ -67,7 +67,7 @@
 
 ## Установка
 
-Скачайте `GtaNativeSub-0.4.8-scarlett-6AF783D4.zip` на странице [Releases](https://github.com/renyoutianming/GtaNativeSub/releases/latest) и выполните из распакованной папки:
+Скачайте `GtaNativeSub-0.4.8-scarlett-6AF783D4.zip` на странице [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) и выполните из распакованной папки:
 
 ```powershell
 # Сначала предпросмотр: проверка загрузчика, сборки игры, целостности пакета и списка путей
