@@ -2,7 +2,7 @@
 
 **简体中文** · [English](README.en.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md)
 
-> 下载：[GitHub Releases](https://github.com/renyoutianming/GtaNativeSub/releases/latest) · 贡献者：[`CONTRIBUTORS.md`](CONTRIBUTORS.md) · 调用与参考的库：[`docs/REFERENCES.md`](docs/REFERENCES.md)
+> 下载：[GitHub Releases](https://github.com/renyoutianming/GtaNativeSub/releases/latest) · 贡献者：[`CONTRIBUTORS.md`](CONTRIBUTORS.md) · 调用与参考的库：[`docs/REFERENCES.md`](docs/REFERENCES.md) · 翻译来源：[LocalizationPlus](#翻译来源)
 
 把 **游戏原生字幕** 的文本替换成简体中文，而不是在画面上另叠一层 HUD 字幕。
 
@@ -28,10 +28,37 @@
 
 > 当前版本 **0.4.8**。附带一个已静态核验的构建 profile（`game_scarlett_master.exe`，PE 时间戳 `0x6AF783D4`），是否可用取决于你的游戏构建与所装加载器。
 
+## 演示
+
+| 自绘音频字幕（模拟画面） | 设置面板 · 通用页 |
+| --- | --- |
+| <img src="docs/images/demo-overlay-captions.png" width="440" alt="自绘音频字幕示意：顶部电台、左右侧面警用无线电、底部原生对白字幕"> | <img src="docs/images/panel-general.png" width="440" alt="设置面板通用页（简体中文）"> |
+| **分类页**：六个分类的开关与「位置 · 字号」摘要 | **分类样式页**：显示开关、位置、字号、说话人/正文/描边三色 |
+| <img src="docs/images/panel-categories.png" width="440" alt="设置面板分类页"> | <img src="docs/images/panel-style.png" width="440" alt="分类样式页（英文界面）"> |
+
+> 以上为演示图，由插件自身的渲染代码（`src/overlay.cpp`）在离线预览程序中生成，使用模拟的游戏画面与示例译文，**不是实机游戏截图**；徽章版本 0.4.8，界面分别展示简体中文与英文（`menu_language` 支持 12 种语言）。
+
+## 翻译来源
+
+**简体中文译文不是本项目原创**，来自开源社区项目 **LocalizationPlus**：
+
+| 项目 | 地址 | 用途 |
+| --- | --- | --- |
+| Veyra-LocalizationPlus | <https://github.com/liusihang/Veyra-LocalizationPlus> | 译文主仓库（Veyra 译文工程） |
+| GTAVI-LocalizationPlus-Translations | <https://github.com/liusihang/GTAVI-LocalizationPlus-Translations> | 译文、术语与校对数据 |
+
+- **来源版本**：上游提交 `f202392936c87b61f980f1346de8f85219060a0e`（短哈希 `f2023929`），打包修订 `2026.12.27-f2023929`。
+- **本项目的加工**：`tools/build_translation_map.py` 把上游译文构建为只读索引 `data/zh-Hans.nsr`（当前收录 1,266,671 条已审定的简体中文记录）；`worker_assets/` 的音频字幕 cue 数据同样派生自该译文来源。译文内容本身由 LocalizationPlus 贡献者翻译与校对，本项目未改写译文。
+- **许可与署名**：译文数据按 **CC BY-SA 4.0** 授权（见 [`LICENSE-TRANSLATIONS.md`](LICENSE-TRANSLATIONS.md)），转载或改编必须保留署名（**LocalizationPlus translation contributors**）并以相同许可发布；贡献者仅对其享有权利的原创部分授予许可。
+- **不在许可范围**：游戏对白、歌词、名称等第三方原始内容（含索引中对应的原文）权利归 Rockstar Games / Take-Two Interactive 等原权利人所有，不在本项目 GPL / CC 许可之内。
+- **其他语言**：仓库不分发简体中文（`zh-Hans.nsr`）以外的译文库；面板「翻译语言」只列出 `data\*.nsr` 中实际存在的文件，其他语言请从上游获取或用 `tools\build_translation_map.py` 自行生成。
+
 ---
 
 ## 目录
 
+- [演示](#演示)
+- [翻译来源](#翻译来源)
 - [特性](#特性)
 - [环境要求](#环境要求)
 - [安装](#安装)
@@ -457,7 +484,7 @@ manager_slot_rva=0x0AB83DC8     ; 全局槽 *(uint64_t*)，getter 为空时的�
 获取方式：
 
 1. 从 Release 页面下载发布包，取其中的 `GtaNativeSub\data\zh-Hans.nsr`；
-2. 或用 `tools\build_translation_map.py` 从上游译文仓库自行生成。
+2. 或用 `tools\build_translation_map.py` 从译文来源仓库 [liusihang/Veyra-LocalizationPlus](https://github.com/liusihang/Veyra-LocalizationPlus) / [liusihang/GTAVI-LocalizationPlus-Translations](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations)（提交 `f2023929`，CC BY-SA 4.0）自行生成，详见[翻译来源](#翻译来源)。
 
 放回 `data\zh-Hans.nsr` 后再打包即可。
 

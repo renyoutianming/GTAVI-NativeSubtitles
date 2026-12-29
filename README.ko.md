@@ -8,6 +8,31 @@
 
 > 싱글 플레이 전용 텍스트 치환 모드입니다. Rockstar Games / Take-Two Interactive와 무관하며 게임 실행 파일이나 게임 리소스를 포함하지 않습니다. 멀티플레이·안티치트 환경에서는 사용하지 마세요.
 
+## 스크린샷
+
+| 자체 렌더링 오디오 자막 (모의 화면) | 설정 패널 · 일반 탭 |
+| --- | --- |
+| <img src="docs/images/demo-overlay-captions.png" width="440" alt="오디오 자막 예시: 상단 라디오, 좌우 경찰 무전, 하단 네이티브 대사 자막"> | <img src="docs/images/panel-general.png" width="440" alt="설정 패널 일반 탭(중국어 간체)"> |
+| **분류 탭**: 6개 분류의 스위치와 "위치 · 글자 크기" 요약 | **스타일 화면**: 표시·위치·글자 크기·화자/본문/외곽선 3색 |
+| <img src="docs/images/panel-categories.png" width="440" alt="설정 패널 분류 탭"> | <img src="docs/images/panel-style.png" width="440" alt="분류 스타일 화면(영문 UI)"> |
+
+> 위 이미지는 플러그인 자체 렌더링 코드(`src/overlay.cpp`)를 오프라인 미리보기 하네스에서 모의 게임 화면과 예시 번역으로 생성한 **데모 이미지이며 실제 게임 스크린샷이 아닙니다**. 배지 버전 0.4.8, UI는 중국어 간체와 영어로 표시됩니다(`menu_language`는 12개 언어 지원).
+
+## 번역 출처
+
+**중국어 간체 번역은 이 프로젝트의 창작물이 아닙니다.** 오픈소스 커뮤니티 프로젝트 **LocalizationPlus**에서 가져왔습니다.
+
+| 프로젝트 | URL |
+| --- | --- |
+| Veyra-LocalizationPlus | <https://github.com/liusihang/Veyra-LocalizationPlus> |
+| GTAVI-LocalizationPlus-Translations | <https://github.com/liusihang/GTAVI-LocalizationPlus-Translations> |
+
+- **출처 리비전**: 업스트림 커밋 `f202392936c87b61f980f1346de8f85219060a0e`(짧은 해시 `f2023929`), 팩 리비전 `2026.12.27-f2023929`.
+- **이 프로젝트의 가공**: `tools/build_translation_map.py`가 업스트림 번역을 읽기 전용 인덱스 `data/zh-Hans.nsr`(승인된 중국어 간체 1,266,671건)로 묶습니다. `worker_assets/`의 오디오 캡션 큐 데이터도 동일한 번역 출처에서 파생되었습니다. 번역문 자체는 LocalizationPlus 기여자가 번역·교정한 것이며 이 프로젝트는 내용을 고치지 않습니다.
+- **라이선스와 표시**: 번역 데이터는 **CC BY-SA 4.0**([`LICENSE-TRANSLATIONS.md`](LICENSE-TRANSLATIONS.md)). 재배포·각색 시 **LocalizationPlus translation contributors** 표시와 동일 라이선스가 필요합니다. 기여자는 자신이 권리를 가진 창작 부분에 한해 허락합니다.
+- **허락 범위 밖**: 게임 대사·가사·이름 등 제3자 원문은 Rockstar Games / Take-Two Interactive 등 권리자에게 있으며 이 프로젝트의 GPL / CC 허락에 포함되지 않습니다.
+- **기타 언어**: 이 저장소는 중국어 간체(`zh-Hans.nsr`) 외의 번역 라이브러리를 배포하지 않습니다. 패널의 "번역 언어" 행은 `data\*.nsr`에 실제로 있는 파일만 나열합니다.
+
 ## 용도와 동작 방식
 
 VISE 호환 호스트(Vodka 계열 러너의 `plugins\`, 또는 ViceHook / LARP의 `mods\`)가 로드하는 ASI 플러그인으로 두 부분으로 구성됩니다.

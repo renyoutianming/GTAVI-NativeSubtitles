@@ -8,6 +8,31 @@
 
 > 本專案是單人模式的文字替換 mod，與 Rockstar Games、Take-Two Interactive 沒有關聯，也不包含遊戲本體或遊戲資源檔；請勿在多人遊戲或反作弊環境中使用。
 
+## 示範
+
+| 自繪音訊字幕（模擬畫面） | 設定面板 · 通用頁 |
+| --- | --- |
+| <img src="docs/images/demo-overlay-captions.png" width="440" alt="自繪音訊字幕示意：頂部電台、左右側面警用無線電、底部原生對白字幕"> | <img src="docs/images/panel-general.png" width="440" alt="設定面板通用頁（簡體中文）"> |
+| **分類頁**：六個分類的開關與「位置 · 字號」摘要 | **分類樣式頁**：顯示開關、位置、字號、說話人 / 正文 / 描邊三色 |
+| <img src="docs/images/panel-categories.png" width="440" alt="設定面板分類頁"> | <img src="docs/images/panel-style.png" width="440" alt="分類樣式頁（英文介面）"> |
+
+> 以上為示範圖，由外掛自身的繪製程式（`src/overlay.cpp`）在離線預覽程式中以模擬遊戲畫面與範例譯文產生，**並非實機遊戲截圖**；徽章版本 0.4.8，介面分別展示簡體中文與英文（`menu_language` 支援 12 種語言）。
+
+## 翻譯來源
+
+**簡體中文譯文不是本專案原創**，來自開源社群專案 **LocalizationPlus**：
+
+| 專案 | 網址 |
+| --- | --- |
+| Veyra-LocalizationPlus | <https://github.com/liusihang/Veyra-LocalizationPlus> |
+| GTAVI-LocalizationPlus-Translations | <https://github.com/liusihang/GTAVI-LocalizationPlus-Translations> |
+
+- **來源版本**：上游提交 `f202392936c87b61f980f1346de8f85219060a0e`（短哈希 `f2023929`），打包修訂 `2026.12.27-f2023929`。
+- **本專案的處理**：`tools/build_translation_map.py` 將上游譯文包成唯讀索引 `data/zh-Hans.nsr`（收錄 1,266,671 條已審定簡體中文記錄）；`worker_assets/` 的音訊字幕 cue 資料同樣衍生自此譯文來源。譯文由 LocalizationPlus 貢獻者翻譯與校對，本專案未改寫內容。
+- **許可與署名**：譯文資料採 **CC BY-SA 4.0**（見 [`LICENSE-TRANSLATIONS.md`](LICENSE-TRANSLATIONS.md)），轉載 / 改編須保留署名（**LocalizationPlus translation contributors**）並以相同許可發布；貢獻者僅就自己享有權利的原創部分授權。
+- **不在許可範圍**：遊戲對白、歌詞、名稱等第三方原始內容仍歸 Rockstar Games / Take-Two Interactive 等權利人，不在本專案 GPL / CC 授權之內。
+- **其他語言**：倉庫不分發簡體中文（`zh-Hans.nsr`）以外的譯文庫；面板「翻譯語言」只列出 `data\*.nsr` 中實際存在的檔案。
+
 ## 用途與原理
 
 GtaNativeSub 是一個 ASI 外掛，由相容 VISE 的宿主載入（Vodka 系 runner 的 `plugins\`，或 ViceHook / LARP 的原生 `mods\`）。它分為兩部分：

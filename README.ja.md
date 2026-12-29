@@ -8,6 +8,31 @@
 
 > シングルプレイ専用のテキスト置換 MOD です。Rockstar Games / Take-Two Interactive とは無関係で、ゲーム本体やゲームリソースは含みません。マルチプレイやアンチチート環境では使用しないでください。
 
+## スクリーンショット
+
+| 自前描画の音声字幕（模擬画面） | 設定パネル · 一般タブ |
+| --- | --- |
+| <img src="docs/images/demo-overlay-captions.png" width="440" alt="音声字幕の例：上部ラジオ、左右に警察無線、下部にネイティブ対話字幕"> | <img src="docs/images/panel-general.png" width="440" alt="設定パネル一般タブ（簡体字中国語）"> |
+| **カテゴリタブ**：6 分類のスイッチと「配置 · 文字サイズ」要約 | **スタイル画面**：表示・配置・文字サイズ・話者 / 本文 / 縁取りの 3 色 |
+| <img src="docs/images/panel-categories.png" width="440" alt="設定パネルのカテゴリタブ"> | <img src="docs/images/panel-style.png" width="440" alt="カテゴリのスタイル画面（英語 UI）"> |
+
+> これらはプラグイン自身の描画コード（`src/overlay.cpp`）をオフラインのプレビュー用ハーネスで実行し、模擬ゲーム画面とサンプル翻訳で生成した**デモ画像であり、実機のゲーム截图ではありません**。バッジは 0.4.8、UI は簡体字中国語と英語を表示（`menu_language` は 12 言語対応）。
+
+## 翻訳元
+
+**簡体字中国語の翻訳は本プロジェクトのオリジナルではありません。** オープンソースコミュニティの **LocalizationPlus** が提供しています。
+
+| プロジェクト | URL |
+| --- | --- |
+| Veyra-LocalizationPlus | <https://github.com/liusihang/Veyra-LocalizationPlus> |
+| GTAVI-LocalizationPlus-Translations | <https://github.com/liusihang/GTAVI-LocalizationPlus-Translations> |
+
+- **取得元リビジョン**：上游コミット `f202392936c87b61f980f1346de8f85219060a0e`（短縮 `f2023929`）、パック改訂 `2026.12.27-f2023929`。
+- **本プロジェクトの加工**：`tools/build_translation_map.py` が上游翻訳を読み取り専用インデックス `data/zh-Hans.nsr`（承認済み簡体字中国語 1,266,671 件）にまとめます。`worker_assets/` の音声キャプション用 cue データも同じ翻訳元から派生しています。訳文そのものは LocalizationPlus の貢献者が翻訳・校正したもので、本プロジェクトは書き換えていません。
+- **ライセンスとクレジット**：翻訳データは **CC BY-SA 4.0**（[`LICENSE-TRANSLATIONS.md`](LICENSE-TRANSLATIONS.md)）。再配布・翻案には **LocalizationPlus translation contributors** の表示と同一ライセンスが必要です。貢献者は自身が権利を持つオリジナル部分についてのみ許諾します。
+- **対象外**：ゲームの対白・歌詞・名称など第三者の元テキストは Rockstar Games / Take-Two Interactive 等の権利者のもので、本プロジェクトの GPL / CC 許諾には含まれません。
+- **他言語**：本リポジトリは簡体字中国語（`zh-Hans.nsr`）以外の翻訳ライブラリを配布しません。パネルの「翻訳言語」行は `data\*.nsr` に実際に存在するファイルだけを一覧します。
+
 ## 用途と仕組み
 
 VISE 互換のホスト（Vodka 系 runner の `plugins\`、または ViceHook / LARP の `mods\`）から読み込まれる ASI プラグインで、役割は 2 つです。
