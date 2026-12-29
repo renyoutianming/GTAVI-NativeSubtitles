@@ -1,0 +1,160 @@
+GtaNativeSub 0.4.8
+Modified integration created 2026-12-28.
+
+Code license: GNU GPL v3.0-only; see LICENSE.
+
+Settings UI and installer
+- In-game settings panel: F8 by default (rebindable, see below), or the
+  "GtaNativeSub 字幕设置" pause menu entry.
+  The panel is drawn by the plugin itself with GDI+ in a layered window
+  (src\overlay.cpp); the host only needs to deliver key presses and, where
+  available, expose pause_menu. It no longer calls the host overlay_draw API.
+  Values apply on the next subtitle call and are written back to config.ini.
+- Audio captions are drawn by the plugin's own layered overlay in a
+  native-like subtitle style (bold text, thick outline, soft shadow, no
+  background bar) with a separately coloured speaker name, so the speaker
+  colour matches the native dialogue look and the caption does not collide
+  with the game's dialogue subtitle line. Settings follow the translation
+  library categories: radio & podcasts, music & lyrics, NPC dialogue, police
+  radio, Mile Zero (base & military radio) and police report supplement.
+  Every category has its own show/hide switch (show_<category>), placement
+  preset (pos_<category>: bottom = native subtitle position, top, left or
+  right), font scale (scale_<category>) and speaker / text / outline colours
+  (speaker_color_<category>, text_color_<category>, outline_color_<category>).
+  The four placement ranges are adjustable in percent of the game window
+  (top_y, bottom_y, side_y, side_width, side_inset): left/right placements
+  use a narrow column hugging the screen edge that wraps inside side_width
+  (default 26%) so they do not cover the centre of the game view; categories
+  at different positions show concurrently while categories sharing a
+  position queue in that lane. All of it is editable live from the F8 panel
+  (category rows open a detail page with show switch, position, size and the
+  three colours) and persisted to config.ini. Legacy global caption_scale /
+  speaker_color / text_color / outline_color keys are read as fallbacks and
+  migrated to per-category keys on the next save. caption_render=native
+  switches the audio captions back to the game's own subtitle queue (no
+  subtitle manager is needed in the default overlay mode; show_* still
+  filters categories, per-category positions are ignored).
+- The settings panel is localised and adapts to the subtitle library
+  language: menu_language=auto follows the config.ini locale (zh-Hans,
+  zh-Hant, en, ja, ko, ru, es, pt, fr, de, it, pl; unknown locales fall back
+  to English), and menu_language can also pin one of those languages. The
+  display language is independent from the translation language: the panel
+  row "翻译语言" cycles every translation library found in data\*.nsr (each
+  library's embedded locale), switches the active map live without a restart,
+  persists locale / database to config.ini and keeps the previous map alive
+  briefly so captions already handed to the game stay valid. The panel is
+  split into four short pages switched with Tab / Shift+Tab (General,
+  Categories, Placement, Panel): every page fits on screen without shrinking.
+  The Categories page lists each category with its show switch plus an
+  at-a-glance "placement · font size" summary; Enter opens that category's
+  style page with show switch, position, font size and speaker / text / outline
+  colours (Esc or the Back row returns).
+- The panel hotkey defaults to F8 and can be changed by the user: on the
+  "菜单快捷键" row press Enter, then the next bindable key (Esc cancels;
+  mouse buttons, pure Shift/Ctrl/Alt/Win, arrows, Enter, Esc, Backspace and
+  Tab are reserved). menu_hotkey in config.ini accepts the same key names (F1-F24,
+  A-Z, 0-9, Num0-Num9, Space, Insert, ...). A new key takes effect immediately
+  and is written back to config.ini.
+- While the panel is open the plugin installs a low-level keyboard hook
+  (WH_KEYBOARD_LL) that offers key presses to the menu and swallows only the
+  keys the menu itself consumes: arrows, Enter, Esc, Backspace, Tab, the panel
+  hotkey, and every key while a new hotkey is being captured. All other keys
+  (typing, movement keys, ...) still reach the game. Modifier keys and
+  Ctrl/Alt combinations (Alt+F4, Alt+Tab, Ctrl+... shortcuts) and presses
+  while the game is not the foreground window pass through untouched; key
+  releases are only swallowed when the matching press was swallowed. Auto
+  repeat is derived from the actual held-key state (not message bits), and
+  releasing a key ends its repeat at once, so holding an arrow key to adjust a
+  value stops the moment the key is let go. The hook is removed as soon as
+  the panel closes.
+- Panel input fixes in 0.4.8: the low-level hook no longer reads a repeat flag
+  from the message pointer, so Enter (open a category style page / toggle) and
+  Esc / hotkey / Close (leave the panel) work while the hook is active, and
+  long-press adjustment stops on key release. Esc backs out of a category
+  style page to the category list and closes the panel from any top-level
+  page; the Close row and the hotkey also close it and hand a pause-menu
+  session back to the pause menu entry.
+- Audio captions are prefixed with the speaker like native dialogue lines
+  ("Speaker: text"): radio host lines use the current station name from
+  radio_stations.json (fallback "电台"), police-radio lines use the dispatch
+  role (调度员 dispatcher / 空中调度 air dispatch / 警员 officer, fallback
+  警察). Song lyrics and pedestrian chatter have no speaker prefix.
+- installer\install.ps1 verifies the exact game PE timestamp and installs into
+  the loader folder (-LoaderDirectory, default plugins; pass mods for a
+  ViceHook/LARP mods loader). Existing installs are never overwritten.
+- installer\uninstall.ps1 previews by default. With -Execute it verifies a full
+  backup and then moves only GtaNativeSub targets to the Recycle Bin.
+- installer\reinstall.ps1 performs the verified backup, cleanup and reinstall.
+  The scripts do not modify the game executable or remove other mods.
+- Dialogue subtitle font scale and screen position are not changed: static
+  analysis found generic GFx primitives but no proven subtitle-specific
+  instance link. Only the plugin's own audio captions are positioned/scaled
+  by the settings above.
+
+Audio caption bridge (radio, music, pedestrian and police speech)
+- The plugin launches the bundled Python worker (tools\native_subtitles_worker.py
+  with the portable runtime in runtime\) once the native subtitle_add hook is
+  installed. The worker reads AudioProbe.state / .speech / .lookups from the
+  ASI folder, resolves radio host lines, music lyrics, nearby pedestrian
+  chatter and police dispatch through the packed cue data in worker_assets\,
+  and appends captions to caption_queue.jsonl. The plugin presents each
+  caption according to caption_render and its category: by default through its
+  native-style overlay caption renderer at the category's configured position
+  (hidden categories are skipped and logged as disabled), or with
+  caption_render=native by resolving the game's subtitle manager (profile
+  [subtitle] getter / slot, with the manager captured from a real subtitle_add
+  call as fallback) and calling the original subtitle_add function. In native
+  mode a caption is dropped and logged when no manager can be resolved.
+- Non-spatialized dispatch/radio voice streams that only appear as AudioProbe
+  lookups (partial=0, distance=-1) are resolved through the packed speech cue
+  index and shown as they start. The worker's stdout/stderr are redirected to
+  GtaNativeSub\bridge_worker.log for diagnostics.
+- The probe files are produced by the unmodified GtaSub.asi (GtaSub AudioProbe
+  v2) from the GtaSub-Native project, redistributed under its own license in
+  third_party\gtaSub\ (GPLv3 text in third_party\gtaSub\LICENSE). Only the
+  probe ASI is shipped; the legacy GtaSubNative overlay and its GameSub data
+  folder are not included.
+- The portable Python runtime in runtime\ is the Python 3.12 embeddable
+  distribution with sqlite3 support, redistributed under the Python Software
+  Foundation License (runtime\LICENSE.txt).
+- Subtitle cue data in worker_assets\ is derived from the same translation
+  sources listed below.
+
+Architecture and attribution
+- ViceHook/VISE ASI loading approach informed by GtaSub-Native:
+  https://github.com/k1447266100-alt/GtaSub-Native
+  The GtaSub.asi audio probe binary from that project is bundled unmodified
+  for the caption bridge; see third_party\gtaSub\README.md. The public VISE ABI
+  header under third_party/vise is separately MIT licensed; see
+  third_party/vise/LICENSE.
+- MinHook is used for ViceHook-side instruction-relocating hooks.
+  Copyright Tsuda Kageyu and contributors; see third_party/minhook/LICENSE.txt
+  and AUTHORS.txt.
+- Translation data originates from:
+  https://github.com/liusihang/Veyra-LocalizationPlus
+  https://github.com/liusihang/GTAVI-LocalizationPlus-Translations
+  Translation source commit: f202392936c87b61f980f1346de8f85219060a0e
+  Pack revision used by this build: 2026.12.27-f2023929
+  Approved Simplified Chinese records in the generated NSR map: 1,266,671.
+
+Community translators' original contributions are CC BY-SA 4.0 to the extent
+contributors hold those rights. Attribution: LocalizationPlus translation
+contributors. See LICENSE-TRANSLATIONS.md and:
+https://creativecommons.org/licenses/by-sa/4.0/
+Adaptations and redistributions of those translations must retain attribution
+and use the same license.
+
+Game dialogue, lyrics, names, transcripts, and other third-party source material
+are excluded from the GPL/CC grants and remain with their respective owners.
+This project is not affiliated with or endorsed by Rockstar Games or Take-Two
+Interactive. No game executable or game resource file is included.
+
+The NSR format and native text replacement implementation are new in this
+package. A subtitle_add profile for game_scarlett_master.exe with PE timestamp
+0x6AF783D4 is included after static verification of its unique function
+signature, argument register usage, and text validation/call chain. Other game
+builds require separately verified profiles. Actual in-game acceptance still
+depends on the installed loader and Chinese glyph support.
+
+
+AI生成

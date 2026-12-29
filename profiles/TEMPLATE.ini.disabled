@@ -1,0 +1,28 @@
+; Disabled template. Rename to <build>.ini only after all fields are verified
+; against the exact game executable. Only pointer-returning text lookup ABIs
+; with 1..4 integer/pointer arguments are supported.
+
+[identity]
+; VISE target_image build string, or * when timestamp matching is sufficient.
+build=*
+; IMAGE_FILE_HEADER.TimeDateStamp and OptionalHeader.SizeOfImage.
+coff_timestamp=0x00000000
+image_size=0x00000000
+
+[hook]
+; text_lookup replaces a returned text pointer. subtitle_add replaces the third
+; UTF-8 text argument before calling the original subtitle enqueue function.
+kind=text_lookup
+; RVA of the native text lookup function. It must return const char* (utf8_ptr)
+; or const char16_t* (utf16_ptr), not bool/struct/output-parameter APIs.
+rva=0x00000000
+; First 8..32 function bytes, without 0x prefixes; example: 48 89 5C 24 08 ...
+expected=00 00 00 00 00 00 00 00
+arguments=2
+encoding=utf8_ptr
+
+[callers]
+; Return-address RVAs of native subtitle call sites, comma/space separated.
+; text_lookup rejects an empty list unless allow_any_caller=1 is explicitly set.
+; subtitle_add is already subtitle-specific and accepts an empty list.
+rvas=0x00000000

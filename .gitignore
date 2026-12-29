@@ -1,0 +1,31 @@
+# 构建产物
+.temp/
+dist/*.asi
+dist/*.lib
+dist/*.exp
+dist/*.zip
+
+# 译文库：单文件约 275 MB，超过 GitHub 限制，走 Release 附件
+*.nsr
+
+# 运行/测试残留
+GtaNativeSub.log
+GtaNativeSub.log.*
+install.json
+config.ini.tmp
+config.ini.default
+
+# Python
+__pycache__/
+*.pyc
+
+# 编辑器与系统
+.vs/
+*.user
+*.suo
+Thumbs.db
+desktop.ini
+
+# 发布包内才提供的大体积二进制/数据（超过 GitHub 文件限制），源码仓库不跟踪
+runtime/
+worker_assets/

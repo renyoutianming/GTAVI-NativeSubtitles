@@ -1,0 +1,78 @@
+[CmdletBinding()]
+param([string]$Version)
+
+$ErrorActionPreference = 'Stop'
+$repo = Split-Path -Parent $PSScriptRoot
+$dist = Join-Path $repo 'dist'
+$asi = Join-Path $dist 'GtaNativeSub.asi'
+if (-not (Test-Path -LiteralPath $asi -PathType Leaf)) { throw 'Build GtaNativeSub.asi first.' }
+if (-not $Version) {
+    $first = Get-Content -LiteralPath (Join-Path $repo 'NOTICE.txt') -TotalCount 1
+    if ($first -match '([0-9]+\.[0-9]+\.[0-9]+)') { $Version = $Matches[1] }
+}
+if (-not $Version) { throw 'Version could not be determined.' }
+$audioProbe = Join-Path $repo 'third_party/gtaSub/GtaSub.asi'
+if (-not (Test-Path -LiteralPath $audioProbe -PathType Leaf)) { throw 'Missing third_party/gtaSub/GtaSub.asi.' }
+$bridgeAssets = @('gtasub_subs.pack.sqlite', 'catalog.vsc', 'probe_map.sqlite', 'radio_stations.json')
+foreach ($name in $bridgeAssets) {
+    if (-not (Test-Path -LiteralPath "$repo/worker_assets/$name" -PathType Leaf)) {
+        throw "Missing worker asset: worker_assets/$name"
+    }
+}
+if (-not (Test-Path -LiteralPath "$repo/runtime/python.exe" -PathType Leaf)) {
+    throw 'Missing bundled Python runtime: runtime/python.exe'
+}
+$packageName = "GtaNativeSub-$Version-scarlett-6AF783D4"
+$package = Join-Path "$repo/.temp/release" $packageName
+$zip = Join-Path $dist "$packageName.zip"
+if (Test-Path -LiteralPath $package) { throw "Release staging already exists: $package" }
+if (Test-Path -LiteralPath $zip) { throw "Release ZIP already exists: $zip" }
+
+New-Item -ItemType Directory -Force -Path "$package/GtaNativeSub/data", "$package/GtaNativeSub/profiles",
+    "$package/GtaNativeSub/runtime", "$package/GtaNativeSub/tools", "$package/GtaNativeSub/gamesub",
+    "$package/GtaNativeSub/worker_assets", "$package/installer", "$package/source" | Out-Null
+Copy-Item -LiteralPath $asi -Destination "$package/GtaNativeSub.asi"
+Copy-Item -LiteralPath $audioProbe -Destination "$package/GtaSub.asi"
+foreach ($name in @('config.ini', 'NOTICE.txt', 'LICENSE', 'LICENSE-TRANSLATIONS.md')) {
+    Copy-Item -LiteralPath (Join-Path $repo $name) -Destination "$package/GtaNativeSub/$name"
+}
+Copy-Item -LiteralPath "$repo/data/zh-Hans.nsr" -Destination "$package/GtaNativeSub/data/zh-Hans.nsr"
+Copy-Item -Path "$repo/profiles/*.ini*" -Destination "$package/GtaNativeSub/profiles/"
+Copy-Item -Path "$repo/installer/*.ps1" -Destination "$package/installer/"
+Copy-Item -Path "$repo/installer/*.bat" -Destination "$package/installer/"
+# Audio caption bridge: portable Python runtime, worker + probe modules and the packed cue data.
+Copy-Item -Path "$repo/runtime/*" -Destination "$package/GtaNativeSub/runtime/" -Recurse
+Copy-Item -LiteralPath "$repo/tools/native_subtitles_worker.py" -Destination "$package/GtaNativeSub/tools/native_subtitles_worker.py"
+Copy-Item -Path "$repo/gamesub/*.py" -Destination "$package/GtaNativeSub/gamesub/"
+foreach ($name in $bridgeAssets) {
+    Copy-Item -LiteralPath "$repo/worker_assets/$name" -Destination "$package/GtaNativeSub/worker_assets/$name"
+}
+foreach ($name in @('LICENSE', 'LICENSE-TRANSLATIONS.md', 'NOTICE.txt')) {
+    Copy-Item -LiteralPath (Join-Path $repo $name) -Destination "$package/$name"
+    Copy-Item -LiteralPath (Join-Path $repo $name) -Destination "$package/source/$name"
+}
+Copy-Item -LiteralPath "$repo/build.ps1" -Destination "$package/source/build.ps1"
+foreach ($dir in @('src', 'tools', 'tests', 'third_party', 'installer', 'gamesub')) {
+    Get-ChildItem -LiteralPath (Join-Path $repo $dir) -Recurse -File |
+        Where-Object { $_.FullName -notmatch '\\__pycache__\\' -and $_.Extension -ne '.pyc' } |
+        ForEach-Object {
+            $relative = $_.FullName.Substring($repo.Length).TrimStart('\')
+            $destination = Join-Path "$package/source" $relative
+            New-Item -ItemType Directory -Force -Path (Split-Path $destination -Parent) | Out-Null
+            Copy-Item -LiteralPath $_.FullName -Destination $destination
+        }
+}
+$checksums = @()
+foreach ($relative in @('GtaNativeSub.asi', 'GtaSub.asi', 'GtaNativeSub/config.ini',
+                        'GtaNativeSub/data/zh-Hans.nsr',
+                        'GtaNativeSub/profiles/game_scarlett_master_6AF783D4.ini',
+                        'GtaNativeSub/runtime/python.exe',
+                        'GtaNativeSub/tools/native_subtitles_worker.py',
+                        'GtaNativeSub/gamesub/probe_speech.py',
+                        'GtaNativeSub/worker_assets/gtasub_subs.pack.sqlite')) {
+    $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $package $relative)).Hash.ToLowerInvariant()
+    $checksums += "$hash  $relative"
+}
+[IO.File]::WriteAllLines("$package/SHA256SUMS.txt", $checksums, [Text.UTF8Encoding]::new($false))
+Compress-Archive -Path "$package/*" -DestinationPath $zip -CompressionLevel Optimal
+Write-Host "RELEASE_OK|$zip|$((Get-Item $zip).Length)"
