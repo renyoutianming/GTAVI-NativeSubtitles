@@ -143,7 +143,8 @@
 发布包解压后的结构：
 
 ```text
-GtaNativeSub-0.4.9-scarlett-6AF783D4/
+GtaNativeSub-0.5.1-scarlett-6AF783D4/
+  Install.bat  Uninstall.bat  安装.bat  卸载.bat     双击入口，转交给 installer\setup.ps1
   GtaNativeSub.asi
   GtaSub.asi            音频探针（AudioProbe，原样分发）
   GtaNativeSub\
@@ -151,15 +152,30 @@ GtaNativeSub-0.4.9-scarlett-6AF783D4/
     data\zh-Hans.nsr
     profiles\*.ini
     runtime\            便携 Python 3.12 运行时
-    tools\native_subtitles_worker.py
+    tools\native_subtitles_worker.py  update_checker.py
     gamesub\probe_*.py
     worker_assets\      gtasub_subs.pack.sqlite / catalog.vsc / probe_map.sqlite / radio_stations.json
   installer\
-    install.ps1  uninstall.ps1  reinstall.ps1  package.ps1
-    安装.bat  卸载.bat  重装.bat
-  source\            完整源码副本（src / gamesub / tools / tests / third_party / build.ps1）
+    setup.ps1  engine.ps1  discover.ps1  ui.ps1     安装向导（安装 / 更新 / 修复 / 移动 / 卸载）
+    install.ps1  uninstall.ps1  reinstall.ps1      命令行入口
+    i18n\*.json                                     12 种界面语言
+    Install.bat  Uninstall.bat  Update.bat  安装.bat  卸载.bat  重装.bat  uninstall-in-folder.bat
+  source\            完整源码副本（src / gamesub / tools / tests / third_party / build.ps1 / installer）
   SHA256SUMS.txt
 ```
+
+### 安装向导（推荐）
+
+双击包目录里的 `安装.bat`（或 `Install.bat`）。向导按 Windows 显示语言选择界面语言（简体 / 繁体中文、英语、日语、韩语、俄语、西班牙语、葡萄牙语、法语、德语、意大利语、波兰语；启动时输入 `L` 可改），然后：
+
+1. **扫描**：游戏目录（命令行参数 → 环境变量 → 运行中进程 → Windows 最近运行记录 → 启动器配置文件如 VODKA 的 `launcher-config.json` → 快捷方式 → Steam / Epic / Rockstar 库 → 常见目录名 → 限时全盘搜索）、可用的加载点（VISE `plugins\`、ViceHook / LARP `mods\`、ScriptHook VI `mods\GtaNativeSub\`、代理 DLL）和已安装的 GtaNativeSub（0.4.x ～ 0.5.x 的安装记录、注册表记录、全盘 `GtaNativeSub.asi`）。
+2. **显示结果**：游戏、启动器与加载器候选（按证据打分排序，已安装的位置会标注版本）。
+3. **选择**：只有一个候选时直接使用；多个候选时列出编号让你选，也可以浏览文件夹或手动输入路径。
+4. **操作前检查**：发布包完整性、加载器、游戏版本（PE 时间戳 `0x6AF783D4` 或函数序言）、磁盘空间、目录写权限、游戏与启动器已关闭、PowerShell 版本。
+5. **操作摘要**：要做什么、写到哪个目录、备份放在哪里，确认 `Y` 后才执行。
+6. **执行**：逐文件复制并校验 SHA-256（库文件 → `GtaSub.asi` → `GtaNativeSub.asi` 最后写入，失败自动回滚），写入 `install.json`（schema 2：每个文件的路径 / SHA-256 / 大小）和注册表 `HKCU\Software\GtaNativeSub\Installs`，并把卸载程序复制到 `<loader>\GtaNativeSub\uninstall.bat`。
+
+命令行同样可用（`install.ps1`、`uninstall.ps1`、`reinstall.ps1` 是 `setup.ps1` 的薄封装，参数原样转交）：
 
 ```powershell
 # 先看预演：会校验加载器、游戏构建、发布包完整性，并列出将写入的路径
@@ -170,23 +186,26 @@ GtaNativeSub-0.4.9-scarlett-6AF783D4/
 
 # ViceHook / LARP 原生 mods 目录
 .\installer\install.ps1 -RunnerPath "<Vodka 目录>" -GamePath "<游戏目录>" -LoaderDirectory mods
+
+# 无人值守：接受自动检测到的默认选择
+.\installer\install.ps1 -Yes
 ```
 
-`安装.bat` 只是把参数转交给同一个脚本，同样需要带参数调用：
+无人值守模式（`-Yes`、输入被重定向或 `-NonInteractive`）下，所有询问都取默认值；遇到必须由人决定的情况（多个候选、未校验的游戏版本、非本 Mod 的文件）会直接停止并说明原因，不会猜测。常用开关：
 
-```bat
-installer\安装.bat -RunnerPath "C:\path\to\runner" -GamePath "D:\Games\GTAVI"
-```
+| 参数 | 作用 |
+| --- | --- |
+| `-Action Auto\|Install\|Update\|Repair\|Uninstall` | 要做的操作；`Auto` 按已安装状态决定（未安装→安装，已安装→更新 / 修复菜单） |
+| `-RunnerPath` / `-GamePath` / `-LoaderDirectory` | 显式指定启动器目录、游戏目录、加载器目录 |
+| `-SearchRoot "<目录>"` | 只扫描该目录（跳过注册表 / 进程 / 快捷方式等机器级线索） |
+| `-Language en\|zh-Hans\|zh-Hant\|ja\|ko\|ru\|es\|pt-BR\|fr\|de\|it\|pl` | 界面语言 |
+| `-DryRun` / `-Yes` / `-NoPause` | 只预演 / 接受默认选择 / 结束时不等待回车 |
+| `-AllowUnknownLoader` / `-AllowUnknownGame` / `-AllowDowngrade` | 允许未知加载器目录 / 未校验的游戏版本 / 降级安装 |
+| `-BackupDirectory` / `-KeepBackups <n>` | 备份位置 / 固定保留的备份数量（默认不自动清理，交互模式下超过 3 份会询问） |
+| `-IncludeLogs` / `-IncludeLegacyGtaSub` | 卸载时一并处理日志 / 非本 Mod 写入的旧 `GtaSub\` |
+| `-All` | 卸载时移除找到的全部副本 |
 
-安装器做的事：
-
-1. 解析 runner 与游戏目录，定位加载器目录（`-LoaderDirectory`，默认 `plugins`；VISE 模式要求 `xinput1_4.dll`、`vise_core.dll`，其他目录要求有 `ViceHook.dll`）；
-2. 读取 `game\game_scarlett_master.exe` 的 PE 时间戳，与 profile 的 `coff_timestamp` 比对，不一致直接拒绝；
-3. 检查发布包载荷（`config.ini`、`data/zh-Hans.nsr`、`profiles/game_scarlett_master_6AF783D4.ini`、`runtime\python.exe`、`tools\native_subtitles_worker.py`、`gamesub\probe_speech.py`、`worker_assets\` 四个数据文件、`GtaSub.asi`）是否齐全；
-4. 目标已存在时**拒绝覆盖**，提示改用 `reinstall.ps1`；
-5. 检测游戏/启动器进程（`game_scarlett_master`、`vodka*`、`larp`、`AmericasLauncher`），运行中直接拒绝；
-6. 逐文件复制并校验 SHA-256，不一致即报错停下；
-7. 写入 `<loader>\GtaNativeSub\install.json` 清单，并输出 `INSTALL_OK|<asi 路径>`。
+日志写到 `%LOCALAPPDATA%\GtaNativeSub\logs\setup-<时间>.log`。成功时输出哨兵 `INSTALL_OK|<asi 路径>`、`REINSTALL_OK|<备份目录>`、`UNINSTALL_OK|<备份目录>`，失败时退出码为 1。
 
 ## 卸载
 
@@ -196,7 +215,13 @@ installer\安装.bat -RunnerPath "C:\path\to\runner" -GamePath "D:\Games\GTAVI"
 
 # 执行：校验备份 → 送入回收站
 .\installer\uninstall.ps1 -RunnerPath "<Vodka 目录>" -Execute
+
+# 装在 mods 目录 / 一次卸载所有副本
+.\installer\uninstall.ps1 -RunnerPath "<Vodka 目录>" -LoaderDirectory mods -Execute
+.\installer\uninstall.ps1 -All -Execute
 ```
+
+安装后 Mod 目录里自带卸载程序，删除安装包后仍可使用：双击 `<loader>\GtaNativeSub\uninstall.bat`，或 `powershell -ExecutionPolicy Bypass -File "<loader>\GtaNativeSub\uninstall.ps1" -Execute`。
 
 可选参数：
 
@@ -204,15 +229,16 @@ installer\安装.bat -RunnerPath "C:\path\to\runner" -GamePath "D:\Games\GTAVI"
 | --- | --- |
 | `-Execute` | 真正执行；不加只预演 |
 | `-LoaderDirectory` | 加载器目录，默认 `plugins`；ViceHook mods 安装传 `mods` |
-| `-BackupDirectory` | 指定备份目录，默认 `<loader>\.disabled\GtaNativeSub-backup-<时间戳>` |
+| `-BackupDirectory` | 指定备份目录，默认 `<loader>\.disabled\GtaNativeSub-<版本>-uninstall-backup-<时间戳>` |
+| `-KeepBackups <n>` | 保留最近 n 份备份，其余送入回收站 |
 | `-IncludeLogs` | 一并处理 `<loader>\GtaNativeSub.log` |
-| `-IncludeLegacyGtaSub` | 额外清理旧版 GtaSub 遗留（`runner\GtaSub\`、`<loader>\GtaSub\`） |
+| `-IncludeLegacyGtaSub` | 一并移除非本 Mod 写入的旧 `GtaSub\`（否则交互时询问、无人值守时保留） |
 
-默认移除范围：`GtaNativeSub.asi`、`GtaNativeSub\`、`GtaSub.asi` 以及探针写出的 `AudioProbe.aim / .log / .lookups / .speech / .state`。
+移除范围：`GtaNativeSub.asi`、`GtaNativeSub\`、`GtaSub.asi`、安装记录 `install.json` 中列出的文件，以及探针写出的 `AudioProbe.aim / .log / .lookups / .speech / .state`；有安装记录时旧版附带的 `runner\GtaSub\` 也视为本 Mod 所有。
 
-流程：先做逐文件 SHA-256 校验的备份，备份成功后才把原目标删除到**回收站**（不是永久删除），最后输出 `UNINSTALL_OK|<备份目录>`。游戏/启动器运行中会拒绝执行。
+流程：先做逐文件 SHA-256 校验的备份（备份内附 `nsr-backup.json` 记录原路径），备份成功后才把原目标删除到**回收站**（不是永久删除），最后清除注册表记录并输出 `UNINSTALL_OK|<备份目录>`。游戏/启动器运行中会拒绝执行。
 
-## 重装 / 升级
+## 更新 / 修复 / 移动
 
 ```powershell
 # 预演
@@ -220,9 +246,14 @@ installer\安装.bat -RunnerPath "C:\path\to\runner" -GamePath "D:\Games\GTAVI"
 
 # 执行：校验备份旧安装 → 清理 → 安装新包（mods 加载器加 -LoaderDirectory mods）
 .\installer\reinstall.ps1 -RunnerPath "<Vodka 目录>" -GamePath "<游戏目录>" -Execute
+
+# 同版本重装（修复被改动或缺失的文件）
+.\installer\setup.ps1 -Action Repair -Yes
 ```
 
-`reinstall.ps1` 会先确认新包载荷完整（含音频桥运行时与 `GtaSub.asi`，缺文件就拒绝动旧安装），再用 `uninstall.ps1 -IncludeLegacyGtaSub -Execute` 做校验备份与清理，最后调用 `install.ps1`。旧配置会被备份，不会静默丢失，输出 `REINSTALL_OK|<备份目录>`。
+`reinstall.ps1` 是 `setup.ps1 -Action Update` 的封装：先确认新包载荷完整（含音频桥运行时与 `GtaSub.asi`，缺文件就拒绝动旧安装），再把旧版本文件逐个校验备份到 `<loader>\.disabled\GtaNativeSub-<旧版本>-to-<新版本>-backup-<时间戳>`，移入回收站，安装新包，然后**合并 `config.ini`**：保留你改过的每一行，新版本新增的键 / 节按默认值追加；若新包安装失败，自动从备份恢复旧版本。旧版本是 0.4.x 的安装记录（文件名列表）或没有记录也同样处理。成功输出 `REINSTALL_OK|<备份目录>`。
+
+「移动到其他目录」在向导菜单里选择即可：先在新位置安装并校验，再卸载旧位置（旧位置的备份保留）。
 
 ## 游戏内设置菜单
 

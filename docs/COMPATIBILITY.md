@@ -9,7 +9,7 @@
 | 1. 多宿主入口 | `GtaNativeSub.asi` 同时支持 VISE ABI、以及所有导出 `scriptRegister` / `scriptWait` / `getGameBase` 的 GTA V 风格脚本钩子（`ViceHook.dll`、`AudacityHook.dll`、`ScriptHookVI.dll`、`shvi_core.dll`）；还会枚举进程内已加载模块寻找同名三导出 | 不同分支用不同钩子 DLL，甚至把钩子改名 |
 | 2. 无宿主自举 | 若 2.5 秒内没有任何脚本宿主注册，工作线程自行枚举进程模块，用 16 字节函数序言定位游戏镜像，直接用 MinHook 安装字幕钩子；`scriptWait` 退化为 `Sleep` | 只有代理 DLL ASI 加载器（`xinput1_4.dll` / `dinput8.dll` / `winmm.dll` / `dxgi.dll`）或手动注入的启动器 |
 | 3. 签名自动匹配 | `profiles/scarlett_signature.ini` 使用 `coff_timestamp=*` + `rva=auto`，扫描运行中镜像可执行节中**唯一**匹配的 `subtitle_add` 序言；常规精确 profile 仍优先 | 游戏更新或运行器重编译导致 PE 时间戳 / `SizeOfImage` 变化（如 2026-12-30 `0x0B06D000` → `0x0B073000`） |
-| 4. 安装器自动探测 | `install.ps1` / `reinstall.ps1` / `uninstall.ps1` 自动发现 runner、加载器目录和游戏镜像（按 PE 时间戳或函数序言验证）；支持环境变量与 `-SearchRoot` | 59+ 启动器目录结构不一，游戏 exe 名称与路径不同 |
+| 4. 安装器自动探测 | `安装.bat` / `Install.bat` 启动多语言向导（`setup.ps1`），`install.ps1` / `reinstall.ps1` / `uninstall.ps1` 作为命令行入口自动发现游戏目录、runner、加载器目录和已有安装（游戏镜像按 PE 时间戳或函数序言验证）；支持环境变量与 `-SearchRoot` | 59+ 启动器目录结构不一，游戏 exe 名称与路径不同 |
 
 ## 兼容矩阵
 
@@ -30,9 +30,17 @@
 
 ## 安装方式
 
-### 方式 A：自动探测（推荐）
+### 方式 A：安装向导（推荐，0.5.1 起）
 
-解压包后，在包目录打开 PowerShell：
+解压后**双击包目录里的 `安装.bat`（或 `Install.bat`）**。向导界面有 12 种语言（简体 / 繁体中文、英语、日语、韩语、俄语、西班牙语、葡萄牙语、法语、德语、意大利语、波兰语），按 Windows 显示语言自动选择，启动时也可以改。它会把找到的结果列出来，经你确认后才写文件：
+
+- **游戏目录**：命令行 `-GamePath` → 环境变量 `GTA6_GAME_PATH` / `GTAVI_GAME_PATH` → 运行中的 `game_scarlett_master.exe` 进程 → Windows 最近运行记录（MuiCache / Compatibility Assistant / Layers）→ 启动器配置文件（`%APPDATA%`、`%LOCALAPPDATA%`、`%ProgramData%`、`~/.config` 下的 json / ini / toml 等，例如 VODKA 的 `launcher-config.json`）→ 快捷方式 → Steam / Epic / Rockstar 库 → 常见目录名（含中文「游戏」、俄文 «Игры» 等）→ 限时全盘搜索（有深度与秒数上限，跳过系统目录）。
+- **可安装的加载点**：VISE 的 `plugins\`、ViceHook / LARP 的 `mods\`、ScriptHook VI 的 `mods\GtaNativeSub\`、游戏目录里的代理 DLL（`xinput1_4.dll` / `version.dll` / `winmm.dll` / `dinput8.dll` / `dxgi.dll` 等）；按证据打分排序，`C:\Windows`、`Program Files` 等系统目录永远不会被当成加载器。
+- **已安装的 GtaNativeSub**：`<loader>\GtaNativeSub\install.json`、注册表 `HKCU\Software\GtaNativeSub\Installs`、`GtaNativeSub.asi` 全盘搜索；兼容 0.4.x ～ 0.5.x 的旧版安装记录（schema 1，文件名列表）与「无记录」安装。
+
+找到多份安装时向导会让你选要操作哪一份；无人值守模式（`-Yes`）取评分最高的一个。只想看看结果：`.\installer\install.ps1 -DryRun`。
+
+旧的免参数自动探测仍然可用：
 
 ```powershell
 # 先预演，不写任何文件
@@ -42,14 +50,7 @@
 .\installer\install.ps1
 ```
 
-也可双击 `installer\安装.bat`。自动探测会依次检查：
-
-1. 环境变量 `VODKA_HOME`、`LARP_HOME`、`VICTORY_HOME`、`DARNER_HOME`、`GTA6_RUNNER_PATH`、`GTANATIVESUB_RUNNER`、`GTA6_GAME_PATH`；
-2. `%LOCALAPPDATA%\AmericasLauncher\sources\*` 以及 `VODKA` / `larp` / `LarpCity` / `victory` / `darner` / `ScarlettLauncher` / `ViceLauncher` / `VILauncher` / `Ignition` 等常见目录；
-3. `bin\`、`engine\`、`runtime\`、`runner\` 等 runner 子目录；
-4. 运行器旁或上两级目录中的 `game_scarlett_master.exe`（以 PE 时间戳 `0x6AF783D4` 或 `subtitle_add` 函数序言校验）。
-
-如果找到多个候选，取 loader 标记最多的一个；要限定范围可加 `-SearchRoot "<启动器目录>"`。
+探测顺序：环境变量 `VODKA_HOME`、`LARP_HOME`、`VICTORY_HOME`、`DARNER_HOME`、`GTA6_RUNNER_PATH`、`GTANATIVESUB_RUNNER`、`GTA6_GAME_PATH` → `%LOCALAPPDATA%\AmericasLauncher\sources\*` 与常见启动器目录 → `bin\`、`engine\`、`runtime\`、`runner\` 子目录 → 运行器附近两级内的 `game_scarlett_master.exe`（以 PE 时间戳 `0x6AF783D4` 或 `subtitle_add` 函数序言校验）。要限定扫描范围可加 `-SearchRoot "<目录>"`（只扫描该目录，跳过注册表 / 进程 / 快捷方式等机器级线索）。
 
 ### 方式 B：手动指定
 
@@ -61,8 +62,22 @@
 - ViceHook / AudacityHook：`-LoaderDirectory mods`
 - ScriptHook VI：`-LoaderDirectory "mods\GtaNativeSub"`
 - 只有代理 ASI 加载器、没有上述钩子 DLL：加 `-AllowUnknownLoader`
+- 游戏版本校验不通过但确认要装：交互模式下在提示里回答 Y，无人值守加 `-AllowUnknownGame`
 
-升级用 `.\installer\reinstall.ps1`（自动备份后清理重装），卸载用 `.\installer\uninstall.ps1`（先备份再移入回收站），两者同样支持免参数自动探测。
+### 更新、修复、移动与卸载
+
+再运行一次 `安装.bat`，向导识别出已安装的版本后提供：**更新**（保留 `config.ini` 设置，新选项按默认值补上）、**修复**（同版本重装）、**移动到其他目录**、**卸载**。命令行入口不变：
+
+```powershell
+.\installer\reinstall.ps1 -Execute   # 更新 / 修复，默认只预演
+.\installer\uninstall.ps1 -Execute   # 卸载，默认只预演；-All 卸载所有副本
+```
+
+- 更新与卸载都会先把要移除的文件逐个复制并校验 SHA-256 到 `<loader>\.disabled\GtaNativeSub-<旧版本>-to-<新版本>-backup-<时间>`（卸载为 `...-uninstall-backup-<时间>`），成功后才把原文件移入回收站；安装失败时自动从备份恢复。
+- 卸载程序随 Mod 一起安装在 `<loader>\GtaNativeSub\uninstall.bat`，删除安装包后仍然可用。
+- 目录里不属于本 Mod 的文件（例如单独安装、没有安装记录的 `GtaSub\`）会先询问；无人值守时保留并提示，加 `-IncludeLegacyGtaSub` 才一并移除。
+- 备份默认保留；交互模式下超过 3 份会询问是否清理，命令行用 `-KeepBackups <数量>` 固定保留数量（`0` = 不保留）。
+- 无人值守参数：`-Yes`（接受默认选择）、`-DryRun`（只预演）、`-Language en|zh-Hans|...`、`-NoPause`；成功时输出哨兵 `INSTALL_OK|`、`REINSTALL_OK|<备份目录>`、`UNINSTALL_OK|<备份目录>`。
 
 ### 资源目录回退
 

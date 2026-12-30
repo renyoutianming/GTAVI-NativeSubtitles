@@ -32,24 +32,28 @@
 
 ## 설치 단계
 
-1. [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest)에서 `GtaNativeSub-0.5.0-scarlett-6AF783D4.zip`을 받아 압축을 풉니다(SHA256: `5e97c97085b10300ba3f2da85cdb8c01a9e75db542291e014175a99468ed745e`).
-2. 압축을 푼 폴더에서 Shift + 마우스 오른쪽 클릭 → «PowerShell 창에서 열기»로 실행하고, 먼저 **드라이런**을 실행합니다. 설치 프로그램이 런처·로더 폴더·게임 실행 파일을 자동으로 찾고(VODKA / LarpCity / VIctory / AmericasLauncher / ScriptHook VI / VISE / ViceHook / AudacityHook / 범용 ASI 프록시), 빌드와 패키지 무결성을 검사한 뒤 기록될 경로를 표시합니다. 아무 파일도 복사하지 않습니다:
+1. [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest)에서 `GtaNativeSub-0.5.1-scarlett-6AF783D4.zip`을 받아 압축을 풉니다(SHA256: `936eb4d7f159d29070c607f65436302395cf982354219aa1a8eb9d47511caa54`).
+2. **압축을 푼 폴더의 `Install.bat`을 두 번 클릭합니다.** 설치 마법사는 Windows 언어로 표시되며(중국어 간체/번체, 영어, 일본어, 한국어, 러시아어, 스페인어, 포르투갈어, 프랑스어, 독일어, 이탈리아어, 폴란드어) 다음을 자동으로 찾습니다.
+
+   - **게임 폴더**: 실행 중인 프로세스, Windows 최근 실행 기록, 각 런처의 설정 파일(예: VODKA의 `launcher-config.json`), 바로 가기, Steam/Epic/Rockstar 라이브러리, 흔한 폴더 이름, 시간 제한이 있는 전체 디스크 검색;
+   - **설치 가능한 위치**: VISE의 `plugins\`, ViceHook/LARP의 `mods\`, ScriptHook VI의 `mods\GtaNativeSub\`, 또는 게임 폴더 안의 프록시 DLL;
+   - **이미 설치된 GtaNativeSub**: 0.4.x~0.5.x의 이전 버전을 모두 인식합니다(이전 설치 기록 및 레지스트리 포함).
+
+   마법사는 찾은 결과를 보여 주고 설치 전 검사(패키지 무결성, 게임 빌드, 여유 공간, 쓰기 권한, 게임 종료 여부)를 수행한 뒤, **확인한 후에만 복사를 시작합니다**. 모든 항목은 폴더를 직접 선택해 바꿀 수 있습니다.
+
+3. 파일을 기록하지 않고 어디에 설치되는지 보려면 미리보기를 실행합니다:
 
 ```powershell
 .\installer\install.ps1 -DryRun
 ```
 
-3. 감지된 대상이 맞으면 실제 설치를 진행합니다:
-
-```powershell
-.\installer\install.ps1
-```
-
-자동 감지에 실패하면 경로를 직접 지정하세요(`plugins\` = VISE, `mods\` = ViceHook / LARP, `mods\GtaNativeSub\` = ScriptHook VI):
+   자동 감지가 틀리면 경로를 직접 지정하세요(`plugins` = VISE, `mods` = ViceHook / LARP, `mods\GtaNativeSub` = ScriptHook VI):
 
 ```powershell
 .\installer\install.ps1 -RunnerPath "<러너 폴더>" -GamePath "<게임 폴더>" -LoaderDirectory plugins
 ```
+
+   무인 실행(스크립트, 일괄 배포)에서는 `-Yes`를 붙이면 감지 결과를 그대로 사용합니다: `.\installer\install.ps1 -Yes`.
 
 런처별 호환 표·환경 변수·충돌 해결은 [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md)를 참고하세요.
 
@@ -64,15 +68,19 @@
   GtaNativeSub\  config.ini / data\zh-Hans.nsr / profiles\ / runtime\ / tools\ / gamesub\ / worker_assets\
 ```
 
-**업그레이드 / 제거**(먼저 게임을 끄세요. 기본은 미리보기이며 `-Execute`를 붙여야 실제로 실행됩니다):
+**업데이트 / 복구 / 제거**(먼저 게임을 끄세요):
+
+- `Install.bat`을 다시 두 번 클릭합니다. 마법사가 설치된 사본을 찾으면 «새 버전으로 업데이트(설정 유지)», «복구», «다른 폴더로 이동», «제거» 중에서 선택하게 하며, 여러 곳에 설치되어 있다면 대상을 고르게 합니다.
+- 모드 폴더 안의 `GtaNativeSub\uninstall.bat`은 모드와 함께 설치되는 제거 프로그램이라 배포 패키지를 지운 뒤에도 사용할 수 있습니다.
+- 명령줄(기본은 미리보기이며 `-Execute`를 붙여야 실제로 실행됩니다):
 
 ```powershell
-.\installer\reinstall.ps1 -Execute
-.\installer\uninstall.ps1 -Execute
-# 자동 감지가 안 되면 -RunnerPath / -GamePath / -LoaderDirectory 추가
+.\installer\reinstall.ps1 -Execute   # 업데이트 또는 복구
+.\installer\uninstall.ps1 -Execute   # 제거. -All은 모든 사본을 한 번에 제거
+# 자동 감지가 안 되면 -RunnerPath / -LoaderDirectory 추가
 ```
 
-제거 시 SHA-256 검증 백업을 먼저 만든 뒤 이 모드의 파일만 휴지통으로 옮기므로 다른 모드는 그대로 남습니다.
+업데이트와 제거는 먼저 파일별로 SHA-256을 검증한 백업을 만든 뒤 이 모드의 파일만 휴지통으로 옮깁니다. 업데이트 시 `config.ini`의 설정은 유지되고 새 버전에서 추가된 옵션은 기본값으로 채워집니다. 폴더 안의 이 모드가 아닌 파일(예: 따로 설치한 `GtaSub\`)은 먼저 물어보므로 다른 모드는 건드리지 않습니다.
 
 ## 게임 내 사용법
 

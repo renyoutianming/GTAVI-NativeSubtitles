@@ -32,24 +32,28 @@ A Simplified Chinese localisation mod for the **unofficial PC port of GTA VI**. 
 
 ## Installation
 
-1. Download `GtaNativeSub-0.5.0-scarlett-6AF783D4.zip` from [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) and extract it (SHA256: `5e97c97085b10300ba3f2da85cdb8c01a9e75db542291e014175a99468ed745e`).
-2. Open PowerShell in the extracted folder (Shift + Right Click → *Open in PowerShell*) and run a **dry run** first. The installer auto-detects your launcher, loader directory and game image (VODKA, LarpCity, VIctory, AmericasLauncher, ScriptHook VI, VISE, ViceHook, AudacityHook and plain ASI proxy loaders), checks build and package integrity, and prints the paths that would be written without copying anything:
+1. Download `GtaNativeSub-0.5.1-scarlett-6AF783D4.zip` from [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) and extract it (SHA256: `936eb4d7f159d29070c607f65436302395cf982354219aa1a8eb9d47511caa54`).
+2. **Double-click `Install.bat`** in the extracted folder. The setup wizard speaks your Windows language (Simplified / Traditional Chinese, English, Japanese, Korean, Russian, Spanish, Portuguese, French, German, Italian, Polish) and looks for:
+
+   - **The game folder**: running processes, Windows recent-program lists, launcher configuration files (for example VODKA's `launcher-config.json`), shortcuts, Steam / Epic / Rockstar libraries, common folder names and a time-limited disk search;
+   - **Places it can install to**: the VISE `plugins\` folder, the ViceHook / LARP `mods\` folder, ScriptHook VI's `mods\GtaNativeSub\`, or a proxy DLL in the game folder;
+   - **Existing installs**: every release from 0.4.x to 0.5.x is recognised, including old install records and registry entries.
+
+   The wizard lists what it found, runs its pre-flight checks (package integrity, game build, free space, write permission, game closed) and only starts copying **after you confirm**. Every item can be changed by picking a folder manually.
+
+3. To see where files would go without writing anything, run a preview:
 
 ```powershell
 .\installer\install.ps1 -DryRun
 ```
 
-3. If the detected targets are right, install:
-
-```powershell
-.\installer\install.ps1
-```
-
-If auto-detection fails, specify the paths explicitly (`plugins\` for VISE, `mods\` for ViceHook / LARP, `mods\GtaNativeSub\` for ScriptHook VI):
+   If auto-detection gets it wrong, specify the paths explicitly (`plugins` for VISE, `mods` for ViceHook / LARP, `mods\GtaNativeSub` for ScriptHook VI):
 
 ```powershell
 .\installer\install.ps1 -RunnerPath "<runner folder>" -GamePath "<game folder>" -LoaderDirectory plugins
 ```
+
+   For unattended use (scripts, batch deployment) add `-Yes` to accept the detected defaults: `.\installer\install.ps1 -Yes`.
 
 Full launcher matrix, environment variables and conflict notes: [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md).
 
@@ -64,15 +68,19 @@ Full launcher matrix, environment variables and conflict notes: [`docs/COMPATIBI
   GtaNativeSub\  config.ini / data\zh-Hans.nsr / profiles\ / runtime\ / tools\ / gamesub\ / worker_assets\
 ```
 
-**Upgrade / uninstall** (close the game first; preview by default, add `-Execute` to apply):
+**Update / repair / uninstall** (close the game first):
+
+- Double-click `Install.bat` again: when the wizard finds an installed copy it offers *update to the new version (keeps your settings)*, *repair*, *move to another folder* and *uninstall*; with several copies installed it asks which one to work on.
+- `GtaNativeSub\uninstall.bat` inside the mod folder is an uninstaller that ships with the mod, so it keeps working after the release package is gone.
+- Command line (preview by default, add `-Execute` to apply):
 
 ```powershell
-.\installer\reinstall.ps1 -Execute
-.\installer\uninstall.ps1 -Execute
-# Add -RunnerPath / -GamePath / -LoaderDirectory if auto-detection does not find them
+.\installer\reinstall.ps1 -Execute   # update or repair
+.\installer\uninstall.ps1 -Execute   # uninstall; -All removes every copy
+# Add -RunnerPath / -LoaderDirectory if auto-detection does not find them
 ```
 
-Uninstalling first creates a SHA-256-verified backup and moves only this mod's files to the Recycle Bin; other mods are untouched.
+Updates and uninstalls first create a SHA-256-verified backup and then move only this mod's files to the Recycle Bin; an update keeps your `config.ini` settings and adds new options with their defaults. Files in the folder that do not belong to this mod (for example a separately installed `GtaSub\`) are asked about first, so other mods are never touched.
 
 ## Using the panel in game
 

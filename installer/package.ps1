@@ -40,6 +40,15 @@ Copy-Item -LiteralPath "$repo/data/zh-Hans.nsr" -Destination "$package/GtaNative
 Copy-Item -Path "$repo/profiles/*.ini*" -Destination "$package/GtaNativeSub/profiles/"
 Copy-Item -Path "$repo/installer/*.ps1" -Destination "$package/installer/"
 Copy-Item -Path "$repo/installer/*.bat" -Destination "$package/installer/"
+# Translations for the setup wizard (one JSON per language, UTF-8).
+New-Item -ItemType Directory -Force -Path "$package/installer/i18n" | Out-Null
+Copy-Item -Path "$repo/installer/i18n/*.json" -Destination "$package/installer/i18n/"
+# Double-click entries at the package root: they only forward to installer\setup.ps1.
+foreach ($name in @('Install.bat', 'Uninstall.bat', ([string][char]0x5B89 + [char]0x88C5 + '.bat'), ([string][char]0x5378 + [char]0x8F7D + '.bat'))) {
+    $text = Get-Content -LiteralPath "$repo/installer/$name" -Raw
+    $text = $text.Replace('%~dp0setup.ps1', '%~dp0installer\setup.ps1')
+    [IO.File]::WriteAllText((Join-Path $package $name), $text.Replace("`r`n", "`n").Replace("`n", "`r`n"), [Text.ASCIIEncoding]::new())
+}
 # Audio caption bridge: portable Python runtime, worker + probe modules and the packed cue data.
 Copy-Item -Path "$repo/runtime/*" -Destination "$package/GtaNativeSub/runtime/" -Recurse
 Copy-Item -LiteralPath "$repo/tools/native_subtitles_worker.py" -Destination "$package/GtaNativeSub/tools/native_subtitles_worker.py"
@@ -54,6 +63,7 @@ foreach ($name in @('LICENSE', 'LICENSE-TRANSLATIONS.md', 'NOTICE.txt')) {
 }
 Copy-Item -LiteralPath "$repo/build.ps1" -Destination "$package/source/build.ps1"
 foreach ($dir in @('src', 'tools', 'tests', 'third_party', 'installer', 'gamesub')) {
+    if ($dir -eq 'installer') { continue }   # already copied above (without the test fixtures)
     Get-ChildItem -LiteralPath (Join-Path $repo $dir) -Recurse -File |
         Where-Object { $_.FullName -notmatch '\\__pycache__\\' -and $_.Extension -ne '.pyc' } |
         ForEach-Object {

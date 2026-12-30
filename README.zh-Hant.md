@@ -32,24 +32,28 @@
 
 ## 安裝步驟
 
-1. 到 [GitHub Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) 下載 `GtaNativeSub-0.5.0-scarlett-6AF783D4.zip` 並解壓（SHA256：`5e97c97085b10300ba3f2da85cdb8c01a9e75db542291e014175a99468ed745e`）。
-2. 在解壓資料夾按住 Shift + 右鍵 →「在此處開啟 PowerShell 視窗」，先跑**預演**。安裝程式會自動偵測啟動器、載入器目錄與遊戲執行檔（涵蓋 VODKA、LarpCity、VIctory、AmericasLauncher、ScriptHook VI、VISE、ViceHook、AudacityHook 與一般代理 ASI 載入器），驗證版本與檔案完整性，並列出將寫入的路徑，不會複製任何檔案：
+1. 到 [GitHub Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) 下載 `GtaNativeSub-0.5.1-scarlett-6AF783D4.zip` 並解壓（SHA256：`936eb4d7f159d29070c607f65436302395cf982354219aa1a8eb9d47511caa54`）。
+2. **按兩下解壓資料夾裡的 `安裝.bat`（或 `Install.bat`）**。安裝精靈依系統語言顯示（簡體／繁體中文、英文、日文、韓文、俄文、西班牙文、葡萄牙文、法文、德文、義大利文、波蘭文），會自動尋找：
+
+   - **遊戲目錄**：執行中的程序、Windows 最近執行記錄、各啟動器的設定檔（例如 VODKA 的 `launcher-config.json`）、捷徑、Steam／Epic／Rockstar 遊戲庫、常見資料夾名稱，以及限時的全碟搜尋；
+   - **可安裝的位置**：VISE 的 `plugins\`、ViceHook／LARP 的 `mods\`、ScriptHook VI 的 `mods\GtaNativeSub\`，或遊戲目錄裡的代理 DLL；
+   - **已安裝的 GtaNativeSub**：0.4.x ～ 0.5.x 的舊版本都能辨識（包含舊版安裝記錄與登錄檔記錄）。
+
+   精靈會先列出找到的結果並執行安裝前檢查（安裝包完整性、遊戲版本、磁碟空間、寫入權限、遊戲是否已關閉），**確認後才開始複製**；每一項都可以改成手動選擇或瀏覽資料夾。
+
+3. 想先看看會寫到哪裡，可以只預演（不會寫入任何檔案）：
 
 ```powershell
 .\installer\install.ps1 -DryRun
 ```
 
-3. 確認目標無誤後正式安裝：
-
-```powershell
-.\installer\install.ps1
-```
-
-若自動偵測找不到，可明確指定（`plugins\` 給 VISE、`mods\` 給 ViceHook / LARP、`mods\GtaNativeSub\` 給 ScriptHook VI）：
+   自動偵測不對時可明確指定（`plugins` 給 VISE、`mods` 給 ViceHook / LARP、`mods\GtaNativeSub` 給 ScriptHook VI）：
 
 ```powershell
 .\installer\install.ps1 -RunnerPath "<runner 目錄>" -GamePath "<遊戲目錄>" -LoaderDirectory plugins
 ```
+
+   無人值守（指令碼、批次部署）時加 `-Yes` 接受偵測結果：`.\installer\install.ps1 -Yes`。
 
 完整啟動器相容表、環境變數與衝突排查見 [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md)。
 
@@ -64,15 +68,19 @@
   GtaNativeSub\  config.ini / data\zh-Hans.nsr / profiles\ / runtime\ / tools\ / gamesub\ / worker_assets\
 ```
 
-**升級／解除安裝**（都要先關遊戲；預設只預演，加 `-Execute` 才會實際執行）：
+**更新／修復／解除安裝**（都要先關遊戲）：
+
+- 再按兩下 `安裝.bat`：精靈找到已安裝的版本後，會提供「更新到新版本（保留設定）」「修復」「移到其他目錄」「解除安裝」；裝了多份時會讓你選擇要操作哪一份。
+- 模組目錄裡的 `GtaNativeSub\uninstall.bat` 是隨模組一起安裝的解除安裝程式，刪掉安裝包後仍然可用。
+- 命令列（預設只預演，加 `-Execute` 才會實際執行）：
 
 ```powershell
-.\installer\reinstall.ps1 -Execute
-.\installer\uninstall.ps1 -Execute
-# 自動偵測失敗時可補 -RunnerPath / -GamePath / -LoaderDirectory
+.\installer\reinstall.ps1 -Execute   # 更新或修復
+.\installer\uninstall.ps1 -Execute   # 解除安裝；-All 一次移除所有副本
+# 自動偵測失敗時可補 -RunnerPath / -LoaderDirectory
 ```
 
-解除安裝會先做逐檔 SHA-256 校驗備份，再只把本模組的檔案移到資源回收桶，不會動到其他模組。
+更新與解除安裝都會先做逐檔 SHA-256 校驗備份，再只把本模組的檔案移到資源回收桶；更新時會保留 `config.ini` 裡的設定，新版本新增的選項以預設值補上。資料夾裡不屬於本模組的檔案（例如另行安裝的 `GtaSub\`）會先詢問，不會動到其他模組。
 
 ## 遊戲內怎麼用
 

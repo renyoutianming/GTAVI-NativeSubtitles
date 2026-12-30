@@ -32,24 +32,28 @@
 
 ## インストール手順
 
-1. [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) から `GtaNativeSub-0.5.0-scarlett-6AF783D4.zip` を入手して展開します（SHA256：`5e97c97085b10300ba3f2da85cdb8c01a9e75db542291e014175a99468ed745e`）。
-2. 展開先フォルダで Shift + 右クリック →「PowerShell ウィンドウをここで開く」を選び、まず**ドライラン**を実行します。インストーラーがランチャー・ローダーフォルダ・ゲーム実行ファイルを自動検出し（VODKA / LarpCity / VIctory / AmericasLauncher / ScriptHook VI / VISE / ViceHook / AudacityHook / 汎用 ASI プロキシ）、ビルドとパッケージを検証して書き込み先を表示します。ファイルはコピーされません：
+1. [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) から `GtaNativeSub-0.5.1-scarlett-6AF783D4.zip` を入手して展開します（SHA256：`936eb4d7f159d29070c607f65436302395cf982354219aa1a8eb9d47511caa54`）。
+2. **展開先フォルダの `Install.bat` をダブルクリックします。** セットアップウィザードは Windows の言語で表示され（簡体字／繁体字中国語、英語、日本語、韓国語、ロシア語、スペイン語、ポルトガル語、フランス語、ドイツ語、イタリア語、ポーランド語）、次を自動検出します。
+
+   - **ゲームフォルダー**：実行中のプロセス、Windows の最近使ったプログラム、各ランチャーの設定ファイル（例：VODKA の `launcher-config.json`）、ショートカット、Steam／Epic／Rockstar のライブラリ、よくあるフォルダー名、および時間制限付きの全ドライブ検索；
+   - **インストール先**：VISE の `plugins\`、ViceHook／LARP の `mods\`、ScriptHook VI の `mods\GtaNativeSub\`、またはゲームフォルダー内のプロキシ DLL；
+   - **インストール済みの GtaNativeSub**：0.4.x ～ 0.5.x の旧バージョンをすべて認識します（旧形式のインストール記録やレジストリも含む）。
+
+   ウィザードは検出結果を一覧表示し、インストール前チェック（パッケージの完全性、ゲームビルド、空き容量、書き込み権限、ゲームが終了しているか）を行い、**確認後にのみコピーを開始します**。どの項目も手動でフォルダーを選び直せます。
+
+3. ファイルを書き込まずにインストール先を確認したいときはプレビューを実行します：
 
 ```powershell
 .\installer\install.ps1 -DryRun
 ```
 
-3. 検出結果に問題がなければ正式インストールします：
-
-```powershell
-.\installer\install.ps1
-```
-
-自動検出できない場合はパスを明示してください（`plugins\` は VISE、`mods\` は ViceHook / LARP、`mods\GtaNativeSub\` は ScriptHook VI）：
+   自動検出が正しくない場合はパスを明示してください（`plugins` は VISE、`mods` は ViceHook / LARP、`mods\GtaNativeSub` は ScriptHook VI）：
 
 ```powershell
 .\installer\install.ps1 -RunnerPath "<runner フォルダ>" -GamePath "<ゲーム フォルダ>" -LoaderDirectory plugins
 ```
+
+   無人実行（スクリプト、一括展開）では `-Yes` を付けると検出結果をそのまま採用します：`.\installer\install.ps1 -Yes`。
 
 ランチャー別の対応表・環境変数・競合対策は [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) を参照してください。
 
@@ -64,15 +68,19 @@
   GtaNativeSub\  config.ini / data\zh-Hans.nsr / profiles\ / runtime\ / tools\ / gamesub\ / worker_assets\
 ```
 
-**アップデート／アンインストール**（事前にゲームを終了；既定はプレビューのみ、実際に実行するには `-Execute` を付与）：
+**アップデート／修復／アンインストール**（事前にゲームを終了）：
+
+- もう一度 `Install.bat` をダブルクリックします。ウィザードはインストール済みのコピーを見つけると、「新しいバージョンに更新（設定を保持）」「修復」「別のフォルダーへ移動」「アンインストール」を提示します。複数インストールされている場合は、対象を選びます。
+- MOD フォルダー内の `GtaNativeSub\uninstall.bat` は MOD と一緒にインストールされるアンインストーラーなので、配布パッケージを削除した後も使えます。
+- コマンドライン（既定はプレビューのみ、実際に実行するには `-Execute` を付与）：
 
 ```powershell
-.\installer\reinstall.ps1 -Execute
-.\installer\uninstall.ps1 -Execute
-# 自動検出できない場合は -RunnerPath / -GamePath / -LoaderDirectory を追加
+.\installer\reinstall.ps1 -Execute   # 更新または修復
+.\installer\uninstall.ps1 -Execute   # アンインストール。-All で全コピーを一括削除
+# 自動検出できない場合は -RunnerPath / -LoaderDirectory を追加
 ```
 
-アンインストールは SHA256 検証付きのバックアップを作成したうえで、この MOD のファイルだけをごみ箱へ移動します。他の MOD には触れません。
+更新とアンインストールは、ファイルごとに SHA256 を検証したバックアップを作成してから、この MOD のファイルだけをごみ箱へ移動します。更新時は `config.ini` の設定を保持し、新バージョンで追加されたオプションは既定値で補われます。フォルダー内のこの MOD 以外のファイル（例：別途インストールした `GtaSub\`）は事前に確認するので、他の MOD に触れることはありません。
 
 ## ゲーム内での操作
 

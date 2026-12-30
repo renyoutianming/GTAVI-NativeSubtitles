@@ -5,132 +5,239 @@ $package = "$fixture/package"
 $game = "$fixture/game"
 $runner = "$fixture/runner"
 $modsRunner = "$fixture/mods-runner"
-New-Item -ItemType Directory -Force -Path "$package/installer", "$package/GtaNativeSub/data",
-    "$package/GtaNativeSub/profiles", "$package/GtaNativeSub/runtime", "$package/GtaNativeSub/tools",
-    "$package/GtaNativeSub/gamesub", "$package/GtaNativeSub/worker_assets",
-    "$runner/plugins/.disabled", "$runner/mods", "$modsRunner/plugins", "$modsRunner/mods", "$game/game" | Out-Null
-Copy-Item "$repo/installer/*.ps1" "$package/installer/"
-Copy-Item "$repo/dist/GtaNativeSub.asi" "$package/GtaNativeSub.asi"
-Copy-Item "$repo/dist/GtaNativeSub.asi" "$game/game/game_scarlett_master.exe"
-Set-Content -LiteralPath "$package/GtaSub.asi" -Value 'new-probe' -Encoding UTF8
-Set-Content -LiteralPath "$package/GtaNativeSub/runtime/python.exe" -Value 'new-runtime' -Encoding UTF8
-Set-Content -LiteralPath "$package/GtaNativeSub/tools/native_subtitles_worker.py" -Value 'new-worker' -Encoding UTF8
-Set-Content -LiteralPath "$package/GtaNativeSub/gamesub/probe_speech.py" -Value 'new-speech' -Encoding UTF8
-foreach ($name in @('gtasub_subs.pack.sqlite', 'catalog.vsc', 'probe_map.sqlite', 'radio_stations.json')) {
-    Set-Content -LiteralPath "$package/GtaNativeSub/worker_assets/$name" -Value "new-$name" -Encoding UTF8
-}
-Set-Content -LiteralPath "$runner/xinput1_4.dll" -Value 'fixture-loader' -Encoding Ascii
-Set-Content -LiteralPath "$runner/vise_core.dll" -Value 'fixture-vise' -Encoding Ascii
-Set-Content -LiteralPath "$modsRunner/ViceHook.dll" -Value 'fixture-vicehook' -Encoding Ascii
-foreach ($name in @('NOTICE.txt', 'LICENSE', 'LICENSE-TRANSLATIONS.md')) {
-    Copy-Item "$repo/$name" "$package/GtaNativeSub/$name"
-}
-Set-Content -LiteralPath "$package/GtaNativeSub/config.ini" -Value 'new-config' -Encoding UTF8
-Set-Content -LiteralPath "$package/GtaNativeSub/data/zh-Hans.nsr" -Value 'new-map' -Encoding UTF8
-$stream = [IO.File]::OpenRead("$game/game/game_scarlett_master.exe")
-$reader = [IO.BinaryReader]::new($stream)
-$stream.Position = 0x3C; $pe = $reader.ReadUInt32()
-$stream.Position = $pe + 8; $timestamp = $reader.ReadUInt32()
-$stream.Position = $pe + 20; $optSize = $reader.ReadUInt16()
-$stream.Position = $pe + 24 + $optSize + 8   # skip section Name[8]
-$null = $reader.ReadUInt32()        # VirtualSize
-$sectionVa = $reader.ReadUInt32()
-$rawSize = $reader.ReadUInt32()
-$rawPtr = $reader.ReadUInt32()
-$stream.Position = $rawPtr
-$sigBytes = ($reader.ReadBytes(16) | ForEach-Object { $_.ToString('x2') }) -join ' '
-$reader.Dispose(); $stream.Dispose()
-$profile = Get-Content "$repo/profiles/game_scarlett_master_6AF783D4.ini" -Raw
-$profile = $profile -replace '(?m)^coff_timestamp=0x[0-9A-Fa-f]+', ('coff_timestamp=0x{0:X8}' -f $timestamp)
-$profile = $profile -replace '(?m)^rva=0x[0-9A-Fa-f]+', ('rva=0x{0:X8}' -f $sectionVa)
-$profile = $profile -replace '(?m)^expected=[0-9A-Fa-f ]+', ("expected=$sigBytes")
-Set-Content -LiteralPath "$package/GtaNativeSub/profiles/game_scarlett_master_6AF783D4.ini" -Value $profile -Encoding UTF8
-Copy-Item "$repo/profiles/scarlett_signature.ini" "$package/GtaNativeSub/profiles/"
+$interactiveRunner = "$fixture/interactive-runner"
+$badGame = "$fixture/bad-game"
+$version = '0.5.1'
+$first = Get-Content "$repo/NOTICE.txt" -TotalCount 1
+if ($first -match '([0-9]+\.[0-9]+\.[0-9]+)') { $version = $Matches[1] }
 
-Set-Content -LiteralPath "$runner/plugins/GtaNativeSub.asi" -Value 'old-asi' -Encoding UTF8
-New-Item -ItemType Directory -Force -Path "$runner/plugins/GtaNativeSub", "$runner/GtaSub" | Out-Null
-Set-Content -LiteralPath "$runner/plugins/GtaNativeSub/config.ini" -Value 'old-config' -Encoding UTF8
-Set-Content -LiteralPath "$runner/GtaSub/legacy.txt" -Value 'legacy-subtitle' -Encoding UTF8
-Set-Content -LiteralPath "$runner/plugins/GtaSub.asi" -Value 'legacy-asi' -Encoding UTF8
-foreach ($name in @('AudioProbe.log', 'AudioProbe.lookups', 'AudioProbe.speech', 'AudioProbe.state')) {
-    Set-Content -LiteralPath "$runner/plugins/$name" -Value 'legacy-probe' -Encoding UTF8
+# Discovery only looks inside the fixture; registry records go to a test key.
+$env:NSR_DISCOVERY_ROOTS = $fixture
+$env:NSR_NO_INPUT = '1'
+Remove-Item -LiteralPath 'HKCU:\Software\GtaNativeSubTest' -Recurse -Force -ErrorAction SilentlyContinue
+# The setup switches the console to UTF-8; decode child output the same way.
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+
+function Invoke-Setup([string]$Script, [hashtable]$Parameters) {
+    if (-not $Parameters.ContainsKey('Language')) { $Parameters['Language'] = 'en' }
+    $text = (& $Script @Parameters *>&1 | Out-String)
+    return [pscustomobject]@{ Output = $text; Code = $LASTEXITCODE }
+}
+function Assert([bool]$Condition, [string]$Message) {
+    if (-not $Condition) { throw "ASSERT: $Message" }
 }
 
-& "$package/installer/reinstall.ps1" -RunnerPath $runner -GamePath $game
-if (-not (Test-Path "$runner/plugins/GtaNativeSub/config.ini")) { throw 'Dry run changed install' }
-& "$package/installer/reinstall.ps1" -RunnerPath $runner -GamePath $game -Execute
-if ((Get-Content "$runner/plugins/GtaNativeSub/config.ini" -Raw).Trim() -ne 'new-config') {
-    throw 'Reinstall did not install new config'
-}
-foreach ($installed in @("$runner/plugins/GtaNativeSub/runtime/python.exe",
-                         "$runner/plugins/GtaNativeSub/tools/native_subtitles_worker.py",
-                         "$runner/plugins/GtaNativeSub/gamesub/probe_speech.py",
-                         "$runner/plugins/GtaNativeSub/worker_assets/gtasub_subs.pack.sqlite")) {
-    if (-not (Test-Path -LiteralPath $installed -PathType Leaf)) { throw "Reinstall did not install $installed" }
-}
-if ((Get-Content "$runner/plugins/GtaSub.asi" -Raw).Trim() -ne 'new-probe') {
-    throw 'Reinstall did not install the audio probe ASI'
-}
-foreach ($legacy in @("$runner/GtaSub",
-                      "$runner/plugins/AudioProbe.log", "$runner/plugins/AudioProbe.lookups",
-                      "$runner/plugins/AudioProbe.speech", "$runner/plugins/AudioProbe.state")) {
-    if (Test-Path -LiteralPath $legacy) { throw "Legacy subtitle file was not removed: $legacy" }
-}
-$backup = Get-ChildItem "$runner/plugins/.disabled" -Directory -Filter 'GtaNativeSub-reinstall-backup-*' |
-    Select-Object -First 1
-if (-not $backup) { throw 'Reinstall backup missing' }
-if ((Get-Content (Join-Path $backup.FullName 'plugins/GtaNativeSub/config.ini') -Raw).Trim() -ne 'old-config') {
-    throw 'Backup did not preserve old config'
-}
-if ((Get-Content (Join-Path $backup.FullName 'GtaSub/legacy.txt') -Raw).Trim() -ne 'legacy-subtitle') {
-    throw 'Backup did not preserve legacy GtaSub'
-}
-if ((Get-Content (Join-Path $backup.FullName 'plugins/GtaSub.asi') -Raw).Trim() -ne 'legacy-asi') {
-    throw 'Backup did not preserve the old probe ASI'
-}
-& "$package/installer/uninstall.ps1" -RunnerPath $runner -Execute
-foreach ($target in @("$runner/plugins/GtaNativeSub.asi", "$runner/plugins/GtaNativeSub",
-                      "$runner/plugins/GtaSub.asi")) {
-    if (Test-Path -LiteralPath $target) { throw "Uninstall left target behind: $target" }
-}
+try {
+    New-Item -ItemType Directory -Force -Path "$package/installer", "$package/GtaNativeSub/data",
+        "$package/GtaNativeSub/profiles", "$package/GtaNativeSub/runtime", "$package/GtaNativeSub/tools",
+        "$package/GtaNativeSub/gamesub", "$package/GtaNativeSub/worker_assets",
+        "$runner/plugins/.disabled", "$runner/mods", "$modsRunner/mods", "$interactiveRunner/mods", "$game/game" | Out-Null
+    Copy-Item "$repo/installer/*.ps1" "$package/installer/"
+    Copy-Item "$repo/installer/*.bat" "$package/installer/"
+    Copy-Item "$repo/installer/i18n" "$package/installer/i18n" -Recurse
+    Copy-Item "$repo/dist/GtaNativeSub.asi" "$package/GtaNativeSub.asi"
+    Copy-Item "$repo/dist/GtaNativeSub.asi" "$game/game/game_scarlett_master.exe"
+    Set-Content -LiteralPath "$package/GtaSub.asi" -Value 'new-probe' -Encoding UTF8
+    foreach ($file in @("$package/GtaNativeSub/runtime/python.exe", "$package/GtaNativeSub/tools/native_subtitles_worker.py",
+                        "$package/GtaNativeSub/tools/update_checker.py", "$package/GtaNativeSub/gamesub/probe_speech.py")) {
+        Set-Content -LiteralPath $file -Value ('new-' + (Split-Path -Leaf $file)) -Encoding UTF8
+    }
+    foreach ($name in @('gtasub_subs.pack.sqlite', 'catalog.vsc', 'probe_map.sqlite', 'radio_stations.json')) {
+        Set-Content -LiteralPath "$package/GtaNativeSub/worker_assets/$name" -Value "new-$name" -Encoding UTF8
+    }
+    foreach ($name in @('NOTICE.txt', 'LICENSE', 'LICENSE-TRANSLATIONS.md')) { Copy-Item "$repo/$name" "$package/GtaNativeSub/$name" }
+    Copy-Item "$repo/config.ini" "$package/GtaNativeSub/config.ini"
+    Set-Content -LiteralPath "$package/GtaNativeSub/data/zh-Hans.nsr" -Value 'new-map' -Encoding UTF8
+    Set-Content -LiteralPath "$runner/xinput1_4.dll" -Value 'fixture-loader' -Encoding Ascii
+    Set-Content -LiteralPath "$runner/vise_core.dll" -Value 'fixture-vise' -Encoding Ascii
+    Set-Content -LiteralPath "$modsRunner/ViceHook.dll" -Value 'fixture-vicehook' -Encoding Ascii
+    Set-Content -LiteralPath "$interactiveRunner/ViceHook.dll" -Value 'fixture-vicehook' -Encoding Ascii
 
-# ViceHook (mods folder) install: the same payload goes next to GtaNativeSub.asi in mods.
-& "$package/installer/install.ps1" -RunnerPath $modsRunner -GamePath $game -LoaderDirectory 'mods'
-if (-not (Test-Path "$modsRunner/mods/GtaNativeSub.asi")) { throw 'Mods install did not write the ASI' }
-if (-not (Test-Path "$modsRunner/mods/GtaSub.asi")) { throw 'Mods install did not write the probe ASI' }
-if (-not (Test-Path "$modsRunner/mods/GtaNativeSub/worker_assets/gtasub_subs.pack.sqlite")) {
-    throw 'Mods install did not write the worker assets'
-}
-if (Test-Path "$modsRunner/plugins/GtaNativeSub.asi") { throw 'Mods install leaked into plugins' }
-$manifest = Get-Content "$modsRunner/mods/GtaNativeSub/install.json" -Raw | ConvertFrom-Json
-if ($manifest.loader -notmatch 'ViceHook' -or $manifest.version -ne '0.5.0') {
-    throw "Mods install manifest is wrong: $($manifest.loader) / $($manifest.version)"
-}
-& "$package/installer/uninstall.ps1" -RunnerPath $modsRunner -LoaderDirectory 'mods' -Execute
-if ((Test-Path "$modsRunner/mods/GtaNativeSub.asi") -or (Test-Path "$modsRunner/mods/GtaNativeSub") -or
-    (Test-Path "$modsRunner/mods/GtaSub.asi")) {
-    throw 'Mods uninstall left targets behind'
-}
+    # The fixture game program is the plugin itself; the exact profile is rewritten so that
+    # its timestamp and the first 16 bytes of the first section identify the "game build".
+    $stream = [IO.File]::OpenRead("$game/game/game_scarlett_master.exe")
+    $reader = [IO.BinaryReader]::new($stream)
+    $stream.Position = 0x3C; $pe = $reader.ReadUInt32()
+    $stream.Position = $pe + 8; $timestamp = $reader.ReadUInt32()
+    $stream.Position = $pe + 20; $optSize = $reader.ReadUInt16()
+    $stream.Position = $pe + 24 + $optSize + 8
+    $null = $reader.ReadUInt32()
+    $sectionVa = $reader.ReadUInt32()
+    $rawSize = $reader.ReadUInt32()
+    $rawPtr = $reader.ReadUInt32()
+    $stream.Position = $rawPtr
+    $sigBytes = ($reader.ReadBytes(16) | ForEach-Object { $_.ToString('x2') }) -join ' '
+    $reader.Dispose(); $stream.Dispose()
+    $profile = Get-Content "$repo/profiles/game_scarlett_master_6AF783D4.ini" -Raw
+    $profile = $profile -replace '(?m)^coff_timestamp=0x[0-9A-Fa-f]+', ('coff_timestamp=0x{0:X8}' -f $timestamp)
+    $profile = $profile -replace '(?m)^rva=0x[0-9A-Fa-f]+', ('rva=0x{0:X8}' -f $sectionVa)
+    $profile = $profile -replace '(?m)^expected=[0-9A-Fa-f ]+', ("expected=$sigBytes")
+    Set-Content -LiteralPath "$package/GtaNativeSub/profiles/game_scarlett_master_6AF783D4.ini" -Value $profile -Encoding UTF8
+    Copy-Item "$repo/profiles/scarlett_signature.ini" "$package/GtaNativeSub/profiles/"
 
-# Auto-discovery: only -SearchRoot is supplied; runner, game image and VISE
-# plugins directory must all be resolved from the fixture layout.
-& "$package/installer/install.ps1" -SearchRoot $runner -DryRun
-& "$package/installer/install.ps1" -SearchRoot $runner
-if (-not (Test-Path "$runner/plugins/GtaNativeSub.asi")) { throw 'Auto install did not write the ASI' }
-$autoManifest = Get-Content "$runner/plugins/GtaNativeSub/install.json" -Raw | ConvertFrom-Json
-if (-not $autoManifest.auto_detected -or $autoManifest.loader -notmatch 'VISE') {
-    throw "Auto install manifest is wrong: auto=$($autoManifest.auto_detected) loader=$($autoManifest.loader)"
-}
-& "$package/installer/uninstall.ps1" -RunnerPath $runner -Execute
-if (Test-Path "$runner/plugins/GtaNativeSub.asi") { throw 'Auto install uninstall left targets behind' }
+    # --- Translations and script hygiene -------------------------------------------
+    $languages = @(Get-ChildItem "$repo/installer/i18n" -File -Filter '*.json')
+    Assert ($languages.Count -eq 12) "expected 12 installer languages, found $($languages.Count)"
+    $reference = Get-Content "$repo/installer/i18n/en.json" -Raw | ConvertFrom-Json
+    $referenceKeys = @($reference.PSObject.Properties.Name | Sort-Object)
+    foreach ($file in $languages) {
+        $json = Get-Content $file.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+        $keys = @($json.PSObject.Properties.Name | Sort-Object)
+        Assert (($keys -join ',') -eq ($referenceKeys -join ',')) "$($file.Name) has different keys than en.json"
+        foreach ($key in $referenceKeys) {
+            $a = @([regex]::Matches([string]$reference.$key, '\{\d[^}]*\}') | ForEach-Object { $_.Value } | Sort-Object) -join ','
+            $b = @([regex]::Matches([string]$json.$key, '\{\d[^}]*\}') | ForEach-Object { $_.Value } | Sort-Object) -join ','
+            Assert ($a -eq $b) "$($file.Name): placeholder mismatch in $key"
+            Assert (-not [string]::IsNullOrWhiteSpace([string]$json.$key)) "$($file.Name): empty text for $key"
+        }
+    }
+    foreach ($file in (Get-ChildItem "$repo/installer" -File | Where-Object { $_.Extension -in '.ps1', '.bat' })) {
+        $bytes = [IO.File]::ReadAllBytes($file.FullName)
+        Assert (@($bytes | Where-Object { $_ -gt 127 }).Count -eq 0) "$($file.Name) must stay ASCII-only"
+        if ($file.Extension -eq '.bat') {
+            $text = [Text.Encoding]::ASCII.GetString($bytes)
+            Assert ($text.Contains("`r`n") -and -not ($text.Replace("`r`n", '').Contains("`n"))) "$($file.Name) must use CRLF"
+        }
+    }
 
-# Signature-only game image: timestamp differs from profile but the
-# subtitle_add prologue is present, so discovery must still accept it.
-$sigGame = "$fixture/sig-game"
-New-Item -ItemType Directory -Force -Path "$sigGame/game" | Out-Null
-Copy-Item "$game/game/game_scarlett_master.exe" "$sigGame/game/game_scarlett_master.exe"
-$bytes = [IO.File]::ReadAllBytes("$sigGame/game/game_scarlett_master.exe")
-$bytes[$pe + 8] = $bytes[$pe + 8] -bxor 0x01
-[IO.File]::WriteAllBytes("$sigGame/game/game_scarlett_master.exe", $bytes)
-& "$package/installer/install.ps1" -RunnerPath $runner -GamePath $sigGame -DryRun
-Write-Host 'INSTALLER_FIXTURE_TEST_OK'
+    # --- 1. Update a 0.4.x style install (schema 1 record, legacy files) -----------
+    $loader = "$runner/plugins"
+    New-Item -ItemType Directory -Force -Path "$loader/GtaNativeSub", "$runner/GtaSub" | Out-Null
+    Set-Content -LiteralPath "$loader/GtaNativeSub.asi" -Value 'old-asi' -Encoding UTF8
+    Set-Content -LiteralPath "$loader/GtaSub.asi" -Value 'legacy-asi' -Encoding UTF8
+    $oldConfig = "; old settings`r`n[settings]`r`nenabled=0`r`nlocale=zh-Hant`r`n"
+    [IO.File]::WriteAllText("$loader/GtaNativeSub/config.ini", $oldConfig)
+    Set-Content -LiteralPath "$loader/GtaNativeSub/NOTICE.txt" -Value 'GtaNativeSub 0.4.8' -Encoding UTF8
+    Set-Content -LiteralPath "$runner/GtaSub/legacy.txt" -Value 'legacy-subtitle' -Encoding UTF8
+    foreach ($name in @('AudioProbe.log', 'AudioProbe.lookups', 'AudioProbe.speech', 'AudioProbe.state')) {
+        Set-Content -LiteralPath "$loader/$name" -Value 'legacy-probe' -Encoding UTF8
+    }
+    $legacyRecord = [pscustomobject]@{
+        name = 'GtaNativeSub'; version = '0.4.8'; installed_at = '2026-12-29T23:32:06+08:00'
+        game_path = $game; runner_path = $runner; loader = 'ViceHook mods (mods)'; loader_path = $loader
+        files = @('GtaNativeSub.asi', 'GtaSub.asi', 'GtaNativeSub\config.ini', 'GtaNativeSub\NOTICE.txt')
+    }
+    [IO.File]::WriteAllText("$loader/GtaNativeSub/install.json", ($legacyRecord | ConvertTo-Json -Depth 3))
+
+    $preview = Invoke-Setup "$package/installer/reinstall.ps1" @{ RunnerPath = $runner; GamePath = $game }
+    Assert ($preview.Code -eq 0) "reinstall preview failed: $($preview.Output)"
+    Assert ($preview.Output.Contains('REINSTALL_OK') -eq $false) 'preview must not report success'
+    Assert ((Get-Content "$loader/GtaNativeSub.asi" -Raw).Trim() -eq 'old-asi') 'preview changed the install'
+
+    $update = Invoke-Setup "$package/installer/reinstall.ps1" @{ RunnerPath = $runner; GamePath = $game; Execute = $true }
+    Assert ($update.Code -eq 0 -and $update.Output.Contains('REINSTALL_OK|')) "update failed: $($update.Output)"
+    Assert ((Get-FileHash "$loader/GtaNativeSub.asi").Hash -eq (Get-FileHash "$package/GtaNativeSub.asi").Hash) 'update did not install the new ASI'
+    Assert ((Get-Content "$loader/GtaSub.asi" -Raw).Trim() -eq 'new-probe') 'update did not install the audio probe'
+    $config = Get-Content "$loader/GtaNativeSub/config.ini" -Raw
+    Assert ($config.Contains("enabled=0`r`n") -and $config.Contains("locale=zh-Hant")) 'update lost the player settings'
+    $defaults = Get-Content "$package/GtaNativeSub/config.ini" -Raw
+    Assert ($config.Contains('fuzzy=1') -and $config.Contains('bridge=1') -and $config.Contains('caption_render=overlay')) 'update did not add new default options'
+    foreach ($name in @('runtime\python.exe', 'tools\update_checker.py', 'installer\setup.ps1', 'installer\i18n\en.json',
+                        'uninstall.bat', 'uninstall.ps1', 'worker_assets\gtasub_subs.pack.sqlite')) {
+        Assert (Test-Path -LiteralPath "$loader/GtaNativeSub/$name") "update did not install GtaNativeSub/$name"
+    }
+    foreach ($legacy in @("$runner/GtaSub", "$loader/AudioProbe.log", "$loader/AudioProbe.state")) {
+        Assert (-not (Test-Path -LiteralPath $legacy)) "legacy file was not removed: $legacy"
+    }
+    $backup = Get-ChildItem "$loader/.disabled" -Directory -Filter 'GtaNativeSub-0.4.8-to-*-backup-*' | Select-Object -First 1
+    Assert ($null -ne $backup) 'update backup missing'
+    Assert ((Get-Content (Join-Path $backup.FullName 'plugins\GtaNativeSub\config.ini') -Raw) -eq $oldConfig) 'backup did not keep the old config'
+    Assert ((Get-Content (Join-Path $backup.FullName 'GtaSub\legacy.txt') -Raw).Trim() -eq 'legacy-subtitle') 'backup did not keep legacy GtaSub'
+    Assert (Test-Path (Join-Path $backup.FullName 'nsr-backup.json')) 'backup record missing'
+    $record = Get-Content "$loader/GtaNativeSub/install.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+    Assert ($record.schema -eq 2 -and $record.version -eq $version -and @($record.files).Count -gt 20) "install record is wrong: schema=$($record.schema) version=$($record.version)"
+    Assert ($record.files[0].sha256 -match '^[0-9a-f]{64}$') 'install record must store SHA256 per file'
+    $testKey = Get-ChildItem 'HKCU:\Software\GtaNativeSubTest\Installs' -ErrorAction SilentlyContinue | Select-Object -First 1
+    Assert ($testKey -and (Get-ItemProperty $testKey.PSPath).Version -eq $version) 'registry install record missing'
+    Assert ($update.Output.Contains('Updated from 0.4.8')) "update message missing: $($update.Output)"
+
+    # --- 2. Repair keeps settings; preview through install.ps1 changes nothing ------
+    $repair = Invoke-Setup "$package/installer/setup.ps1" @{ Action = 'Repair'; Yes = $true; Language = 'en'; RunnerPath = $runner; NoPause = $true }
+    Assert ($repair.Code -eq 0 -and $repair.Output.Contains('REINSTALL_OK|')) "repair failed: $($repair.Output)"
+    Assert ((Get-Content "$loader/GtaNativeSub/config.ini" -Raw).Contains('enabled=0')) 'repair lost the player settings'
+    $dry = Invoke-Setup "$package/installer/install.ps1" @{ SearchRoot = $runner; DryRun = $true }
+    Assert ($dry.Code -eq 0 -and $dry.Output.Contains('Preview only')) "dry run failed: $($dry.Output)"
+    Assert ((Get-Content "$loader/GtaNativeSub/config.ini" -Raw).Contains('enabled=0')) 'dry run changed the install'
+
+    # --- 3. Uninstaller shipped inside the mod folder ------------------------------
+    $inFolder = Invoke-Setup "$loader/GtaNativeSub/uninstall.ps1" @{ Execute = $true }
+    Assert ($inFolder.Code -eq 0 -and $inFolder.Output.Contains('UNINSTALL_OK|')) "in-folder uninstall failed: $($inFolder.Output)"
+    foreach ($target in @("$loader/GtaNativeSub.asi", "$loader/GtaNativeSub", "$loader/GtaSub.asi")) {
+        Assert (-not (Test-Path -LiteralPath $target)) "in-folder uninstall left behind: $target"
+    }
+    Assert (-not (Test-Path 'HKCU:\Software\GtaNativeSubTest\Installs')) 'registry record was not removed'
+
+    # --- 4. ViceHook (mods folder) install, then guided Auto = repair, then remove --
+    $mods = Invoke-Setup "$package/installer/install.ps1" @{ RunnerPath = $modsRunner; GamePath = $game; LoaderDirectory = 'mods'; Yes = $true }
+    Assert ($mods.Code -eq 0 -and $mods.Output.Contains('INSTALL_OK|')) "mods install failed: $($mods.Output)"
+    Assert (-not (Test-Path "$modsRunner/plugins/GtaNativeSub.asi")) 'Mods install leaked into plugins'
+    $modsRecord = Get-Content "$modsRunner/mods/GtaNativeSub/install.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+    Assert ($modsRecord.loader_kind -eq 'asi' -and $modsRecord.version -eq $version) "mods install record is wrong: $($modsRecord.loader_kind) / $($modsRecord.version)"
+    Assert ($modsRecord.game_exe -like '*game\game\game_scarlett_master.exe') "install record must store the game exe path: $($modsRecord.game_exe)"
+    $env:NSR_DISCOVERY_ROOTS = $modsRunner
+    $auto = Invoke-Setup "$package/installer/setup.ps1" @{ Yes = $true; Language = 'zh-Hans'; NoPause = $true }
+    Assert ($auto.Code -eq 0 -and $auto.Output.Contains('REINSTALL_OK|')) "guided Auto did not repair: $($auto.Output)"
+    Assert ($auto.Output.Contains([string][char]0x5B89 + [char]0x88C5 + [char]0x5411 + [char]0x5BFC)) 'Chinese output expected for zh-Hans'
+    $env:NSR_DISCOVERY_ROOTS = $fixture
+    $remove = Invoke-Setup "$package/installer/uninstall.ps1" @{ RunnerPath = $modsRunner; LoaderDirectory = 'mods'; Execute = $true }
+    Assert ($remove.Code -eq 0 -and $remove.Output.Contains('UNINSTALL_OK|')) "mods uninstall failed: $($remove.Output)"
+    Assert (-not (Test-Path "$modsRunner/mods/GtaNativeSub.asi")) 'mods uninstall left the ASI'
+
+    # --- 5. Signature-only game build is accepted; unknown build needs consent -----
+    $sigGame = "$fixture/sig-game"
+    New-Item -ItemType Directory -Force -Path "$sigGame/game" | Out-Null
+    Copy-Item "$game/game/game_scarlett_master.exe" "$sigGame/game/game_scarlett_master.exe"
+    $bytes = [IO.File]::ReadAllBytes("$sigGame/game/game_scarlett_master.exe")
+    $bytes[$pe + 8] = $bytes[$pe + 8] -bxor 0x01
+    [IO.File]::WriteAllBytes("$sigGame/game/game_scarlett_master.exe", $bytes)
+    $sig = Invoke-Setup "$package/installer/install.ps1" @{ RunnerPath = $modsRunner; GamePath = $sigGame; LoaderDirectory = 'mods'; DryRun = $true }
+    Assert ($sig.Code -eq 0 -and $sig.Output.Contains('Preview only')) "signature-only build was rejected: $($sig.Output)"
+
+    New-Item -ItemType Directory -Force -Path "$badGame/game" | Out-Null
+    $bytes[$rawPtr] = $bytes[$rawPtr] -bxor 0xFF
+    [IO.File]::WriteAllBytes("$badGame/game/game_scarlett_master.exe", $bytes)
+    $unknown = Invoke-Setup "$package/installer/install.ps1" @{ RunnerPath = $modsRunner; GamePath = $badGame; LoaderDirectory = 'mods'; Yes = $true }
+    Assert ($unknown.Code -eq 1 -and -not (Test-Path "$modsRunner/mods/GtaNativeSub.asi")) 'unknown game build must not install unattended'
+    Assert ($unknown.Output.Contains('-AllowUnknownGame')) "unknown build must be reported: $($unknown.Output)"
+    $forced = Invoke-Setup "$package/installer/install.ps1" @{ RunnerPath = $modsRunner; GamePath = $badGame; LoaderDirectory = 'mods'; Yes = $true; AllowUnknownGame = $true }
+    Assert ($forced.Code -eq 0 -and (Test-Path "$modsRunner/mods/GtaNativeSub.asi")) '-AllowUnknownGame did not install'
+
+    # --- 6. Install without any record: our files go, a separate GtaSub folder stays --
+    Remove-Item -LiteralPath "$modsRunner/mods/GtaNativeSub" -Recurse -Force
+    Remove-Item -LiteralPath "$modsRunner/mods/GtaNativeSub/install.json" -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force -Path "$modsRunner/mods/GtaNativeSub", "$modsRunner/GtaSub" | Out-Null
+    Set-Content -LiteralPath "$modsRunner/mods/GtaNativeSub/config.ini" -Value 'loose-config' -Encoding UTF8
+    Set-Content -LiteralPath "$modsRunner/GtaSub/legacy.txt" -Value 'standalone-gtasub' -Encoding UTF8
+    $unowned = Invoke-Setup "$package/installer/uninstall.ps1" @{ RunnerPath = $modsRunner; LoaderDirectory = 'mods'; Execute = $true }
+    Assert ($unowned.Code -eq 0) "uninstall without record failed: $($unowned.Output)"
+    Assert (-not (Test-Path "$modsRunner/mods/GtaNativeSub.asi") -and -not (Test-Path "$modsRunner/mods/GtaNativeSub")) 'record-less install was not removed'
+    Assert ((Get-Content "$modsRunner/GtaSub/legacy.txt" -Raw).Trim() -eq 'standalone-gtasub') 'a GtaSub folder without install record must be kept'
+    Assert ($unowned.Output.Contains('Kept')) "the kept file must be reported: $($unowned.Output)"
+
+    # --- 7. Several installs at once: -All removes every copy -----------------------
+    foreach ($target in @(@{ Runner = $runner; Folder = 'plugins' }, @{ Runner = $modsRunner; Folder = 'mods' })) {
+        $install = Invoke-Setup "$package/installer/install.ps1" @{ RunnerPath = $target.Runner; GamePath = $game; LoaderDirectory = $target.Folder; Yes = $true }
+        Assert ($install.Code -eq 0) "install failed: $($install.Output)"
+    }
+    $all = Invoke-Setup "$package/installer/uninstall.ps1" @{ All = $true; Execute = $true }
+    Assert ($all.Code -eq 0 -and ([regex]::Matches($all.Output, 'UNINSTALL_OK\|')).Count -eq 2) "-All must remove both installs: $($all.Output)"
+    Assert (-not (Test-Path "$runner/plugins/GtaNativeSub.asi") -and -not (Test-Path "$modsRunner/mods/GtaNativeSub.asi")) 'installs left behind'
+
+    # --- 8. Guided flow with a user at the console (answers piped in) ----------------
+    $env:NSR_FORCE_INTERACTIVE = '1'
+    $env:NSR_NO_INPUT = $null
+    $shell = Join-Path $PSHOME 'powershell.exe'
+    if (-not (Test-Path $shell)) { $shell = Join-Path $PSHOME 'pwsh.exe' }
+    $promptAnswers = "`r`n`r`n`r`n`r`n"
+    $guided = $promptAnswers | & $shell -NoProfile -ExecutionPolicy Bypass -File "$package/installer/setup.ps1" -Action Install -RunnerPath $interactiveRunner -GamePath $game -Language en 2>&1 | Out-String
+    $env:NSR_FORCE_INTERACTIVE = $null
+    $env:NSR_NO_INPUT = '1'
+    Assert ($LASTEXITCODE -eq 0 -and $guided.Contains('INSTALL_OK|')) "guided install failed: $guided"
+    Assert ($guided.Contains('Proceed?')) "guided install must ask for confirmation: $guided"
+
+    Write-Host 'INSTALLER_FIXTURE_TEST_OK'
+} finally {
+    $env:NSR_FORCE_INTERACTIVE = $null
+    Remove-Item -LiteralPath 'HKCU:\Software\GtaNativeSubTest' -Recurse -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $fixture) { Remove-Item -LiteralPath $fixture -Recurse -Force -ErrorAction SilentlyContinue }
+}

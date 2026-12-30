@@ -650,7 +650,7 @@ DWORD WINAPI InitializationWorker(LPVOID parameter) {
     g_image_size = target.size;
     nsr::overlay::SetLog(&Log);
     nsr::overlay::SetLive(&g_live);
-    Log("GtaNativeSub 0.5.0 loader=%s base=%p image_size=%u timestamp=%08x build=%s",
+    Log("GtaNativeSub 0.5.1 loader=%s base=%p image_size=%u timestamp=%08x build=%s",
         LoaderName(), reinterpret_cast<void*>(target.base), target.size,
         target.timestamp, target.build.empty() ? "<unknown>" : target.build.c_str());
 
@@ -987,7 +987,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
     static const char name[] = "GtaNativeSub Native Subtitle Replacer";
-    static const char version[] = "0.5.0";
+    static const char version[] = "0.5.1";
     static const char author[] = "GtaNativeSub contributors";
     if (info) {
         info->size = sizeof(*info);
