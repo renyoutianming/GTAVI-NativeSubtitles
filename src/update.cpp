@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -109,6 +110,30 @@ void Publish(Result next) {
     g_result = std::move(next);
 }
 
+// Optional HTTP(S) proxy for GitHub requests, read fresh on every run so an
+// edit to config.ini's [update] proxy= line applies without restarting the
+// game. Empty means "use Windows / environment proxy settings" (Python's
+// default). Only http:// and https:// URLs are forwarded; anything else is
+// ignored and logged instead of being passed to the updater.
+std::string ReadUpdateProxy(const std::filesystem::path& root) {
+    const auto path = root / "config.ini";
+    std::wstring buffer(1024, L'\0');
+    const DWORD size = GetPrivateProfileStringW(L"update", L"proxy", L"", buffer.data(),
+                                                static_cast<DWORD>(buffer.size()),
+                                                path.c_str());
+    std::wstring value(buffer.data(), size);
+    while (!value.empty() && iswspace(value.front())) value.erase(value.begin());
+    while (!value.empty() && iswspace(value.back())) value.pop_back();
+    if (value.empty()) return {};
+    // ASCII only: proxy URLs never need non-ASCII characters.
+    std::string text(value.begin(), value.end());
+    std::string lowered = text;
+    std::transform(lowered.begin(), lowered.end(), lowered.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (lowered.rfind("http://", 0) != 0 && lowered.rfind("https://", 0) != 0) return {};
+    return text;
+}
+
 bool RunUpdater(const std::filesystem::path& root, const std::string& locale,
                 const std::vector<std::string>& extra, const std::filesystem::path& out_path,
                 uint32_t timeout_ms, std::string* output_json) {
@@ -173,6 +198,10 @@ void Worker(const std::filesystem::path& root, const std::string& locale,
         extra.push_back(std::to_string(GetCurrentProcessId()));
     } else {
         extra.push_back("--check");
+    }
+    if (const std::string proxy = ReadUpdateProxy(root); !proxy.empty()) {
+        extra.push_back("--proxy");
+        extra.push_back(proxy);
     }
     // The updater script spawns its own detached post-exit waiter so the
     // replacement runs only after the game process has released its files.

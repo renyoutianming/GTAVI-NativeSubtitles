@@ -7,7 +7,7 @@ $runner = "$fixture/runner"
 $modsRunner = "$fixture/mods-runner"
 $interactiveRunner = "$fixture/interactive-runner"
 $badGame = "$fixture/bad-game"
-$version = '0.5.1'
+$version = '0.5.2'
 $first = Get-Content "$repo/NOTICE.txt" -TotalCount 1
 if ($first -match '([0-9]+\.[0-9]+\.[0-9]+)') { $version = $Matches[1] }
 
@@ -234,6 +234,114 @@ try {
     $env:NSR_NO_INPUT = '1'
     Assert ($LASTEXITCODE -eq 0 -and $guided.Contains('INSTALL_OK|')) "guided install failed: $guided"
     Assert ($guided.Contains('Proceed?')) "guided install must ask for confirmation: $guided"
+
+    # --- 9. Online updater against a fake GitHub on localhost ------------------------
+    $env:NSR_UPDATE_DIR = Join-Path $fixture 'downloads'
+    $probe = New-Object System.Net.Sockets.TcpListener ([Net.IPAddress]::Loopback), 0
+    $probe.Start(); $port = $probe.LocalEndpoint.Port; $probe.Stop()
+    $listener = New-Object System.Net.HttpListener
+    $listener.Prefixes.Add("http://localhost:$port/")
+    $listener.Start()
+    $stubPackage = Join-Path $fixture 'stub-package'
+    New-Item -ItemType Directory -Force -Path "$stubPackage/installer" | Out-Null
+    Set-Content -LiteralPath "$stubPackage/installer/setup.ps1" -Encoding ASCII -Value @(
+        'param([string]$Action, [string]$RunnerPath, [string]$LoaderDirectory, [string]$Language, [switch]$Yes, [switch]$NoPause)',
+        'Write-Output "SETUP_STUB action=$Action runner=$RunnerPath loader=$LoaderDirectory lang=$Language yes=$([int][bool]$Yes)"')
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $stubZip = Join-Path $fixture 'GtaNativeSub-9.9.9-scarlett-6AF783D4.zip'
+    [IO.Compression.ZipFile]::CreateFromDirectory($stubPackage, $stubZip)
+    $zipBytes = [IO.File]::ReadAllBytes($stubZip)
+    $zipHash = (Get-FileHash -LiteralPath $stubZip -Algorithm SHA256).Hash.ToLowerInvariant()
+    $serve = @{
+        Requests = 0
+        Json = (@{ tag_name = 'v9.9.9'; published_at = '2026-12-30T08:00:00Z'; html_url = "http://localhost:$port/releases/tag/v9.9.9"
+                   assets = @(@{ name = 'GtaNativeSub-9.9.9-scarlett-6AF783D4.zip'; size = $zipBytes.Length; digest = "sha256:$zipHash"
+                                 browser_download_url = "http://localhost:$port/releases/download/v9.9.9/GtaNativeSub-9.9.9-scarlett-6AF783D4.zip" }) } | ConvertTo-Json -Depth 5)
+        Zip = $zipBytes
+    }
+    $server = [PowerShell]::Create()
+    $null = $server.AddScript({
+        param($Listener, $State)
+        while ($Listener.IsListening) {
+            try { $context = $Listener.GetContext() } catch { break }
+            $bytes = $null
+            if ($context.Request.Url.AbsolutePath -like '*/releases/latest') {
+                $bytes = [Text.Encoding]::UTF8.GetBytes($State.Json)
+                $context.Response.ContentType = 'application/json'
+            } elseif ($context.Request.Url.AbsolutePath -like '*.zip') {
+                $bytes = $State.Zip
+                $context.Response.ContentType = 'application/octet-stream'
+            }
+            if ($bytes) {
+                $context.Response.ContentLength64 = $bytes.Length
+                $context.Response.OutputStream.Write($bytes, 0, $bytes.Length)
+            } else { $context.Response.StatusCode = 404 }
+            $context.Response.Close()
+            $State.Requests++
+        }
+    }).AddArgument($listener).AddArgument($serve)
+    $serverHandle = $server.BeginInvoke()
+    $updater = "$package/installer/update.ps1"
+    $api = "http://localhost:$port"
+    # The fake GitHub is on loopback: do not let a proxy set in this shell's environment interfere.
+    $savedProxyVars = @{}
+    foreach ($name in @('HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'ALL_PROXY', 'all_proxy')) {
+        $savedProxyVars[$name] = [Environment]::GetEnvironmentVariable($name)
+        [Environment]::SetEnvironmentVariable($name, $null)
+    }
+    function Invoke-Updater([hashtable]$Parameters) {
+        $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $updater, '-NoPause', '-Language', 'en', '-ApiBase', $api)
+        foreach ($key in $Parameters.Keys) {
+            if ($Parameters[$key] -is [switch]) { if ($Parameters[$key]) { $arguments += "-$key" } }
+            else { $arguments += @("-$key", [string]$Parameters[$key]) }
+        }
+        # Windows PowerShell 5.1 turns any stderr line of the child into a terminating error under Stop.
+        $savedPreference = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try { $text = (& $shell @arguments 2>&1 | Out-String) } finally { $ErrorActionPreference = $savedPreference }
+        return [pscustomobject]@{ Code = $LASTEXITCODE; Output = $text }
+    }
+    try {
+        $check = Invoke-Updater @{ Check = [switch]$true }
+        Assert ($check.Code -eq 0 -and $check.Output.Contains('Latest release: 9.9.9')) "-Check failed: $($check.Output)"
+        Assert (-not (Test-Path "$env:NSR_UPDATE_DIR/GtaNativeSub-9.9.9-scarlett-6AF783D4.zip")) '-Check must not download anything'
+
+        $download = Invoke-Updater @{ DownloadOnly = [switch]$true }
+        $downloaded = "$env:NSR_UPDATE_DIR/GtaNativeSub-9.9.9-scarlett-6AF783D4.zip"
+        Assert ($download.Code -eq 0 -and $download.Output.Contains('Downloaded and verified')) "download failed: $($download.Output)"
+        Assert ((Get-FileHash -LiteralPath $downloaded -Algorithm SHA256).Hash.ToLowerInvariant() -eq $zipHash) 'downloaded package hash differs'
+        Assert ($download.Output.Contains('Update.bat -Apply')) "-DownloadOnly must explain how to apply: $($download.Output)"
+
+        # A corrupted copy must be rejected: the digest is re-checked before -Apply reuses it.
+        $before = $serve.Requests
+        [IO.File]::WriteAllBytes($downloaded, [byte[]](1, 2, 3))
+        $apply = Invoke-Updater @{ Apply = [switch]$true; Yes = [switch]$true }
+        Assert ($apply.Code -eq 0 -and $apply.Output.Contains('SETUP_STUB action=Update')) "apply failed: $($apply.Output)"
+        Assert ($apply.Output -match 'SETUP_STUB action=Update runner=.*interactive-runner\\mods loader= lang=en yes=1') "setup arguments are wrong: $($apply.Output)"
+        Assert ($serve.Requests -gt $before) 'a damaged download must be fetched again'
+
+        # Unreachable endpoint (nothing listens on port 1): the proxy hint must be shown.
+        $savedApi = $api
+        $api = 'https://127.0.0.1:1'
+        $offline = Invoke-Updater @{ Check = [switch]$true }
+        $api = $savedApi
+        Assert ($offline.Code -eq 1 -and $offline.Output.Contains('Cannot reach GitHub') -and $offline.Output.Contains('-Proxy')) "offline hint missing: $($offline.Output)"
+        $badProxy = Invoke-Updater @{ Proxy = 'socks5://127.0.0.1:1080' }
+        Assert ($badProxy.Code -eq 1 -and $badProxy.Output.Contains('Unsupported proxy address')) "bad proxy must be rejected: $($badProxy.Output)"
+
+        $serve.Json = (@{ tag_name = 'v0.0.1'; published_at = '2026-01-01T00:00:00Z'; assets = @() } | ConvertTo-Json -Depth 3)
+        $current = Invoke-Updater @{ Check = [switch]$true }
+        Assert ($current.Code -eq 0 -and $current.Output.Contains('already the latest version')) "up-to-date message missing: $($current.Output)"
+    } finally {
+        $listener.Stop()
+        $null = $server.EndInvoke($serverHandle)
+        $server.Dispose()
+        $env:NSR_UPDATE_DIR = $null
+        foreach ($name in $savedProxyVars.Keys) { [Environment]::SetEnvironmentVariable($name, $savedProxyVars[$name]) }
+    }
+    foreach ($name in @('installer\update.ps1', 'update.bat')) {
+        Assert (Test-Path -LiteralPath "$interactiveRunner/mods/GtaNativeSub/$name") "install did not ship the in-folder updater: $name"
+    }
 
     Write-Host 'INSTALLER_FIXTURE_TEST_OK'
 } finally {

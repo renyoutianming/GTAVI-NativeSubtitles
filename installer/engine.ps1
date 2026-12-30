@@ -9,8 +9,8 @@
 
 $script:NsrEngineRoot = $PSScriptRoot
 $script:NsrDataDirName = 'GtaNativeSub'
-$script:NsrLibraryFiles = @('setup.ps1', 'engine.ps1', 'discover.ps1', 'ui.ps1', 'uninstall.ps1', 'uninstall-in-folder.bat')
-$script:NsrVersion = '0.5.1'
+$script:NsrLibraryFiles = @('setup.ps1', 'engine.ps1', 'discover.ps1', 'ui.ps1', 'uninstall.ps1', 'uninstall-in-folder.bat', 'update.ps1', 'update-in-folder.bat')
+$script:NsrVersion = '0.5.2'
 
 # Folders that must never be treated as an installed copy: the release package
 # the setup runs from (or the repository checkout). The uninstaller shipped
@@ -115,11 +115,10 @@ function Get-NsrInstallCopies($Package) {
     Add-Tree (Join-Path $payload 'gamesub') ($data + '/gamesub')
     foreach ($tool in @('native_subtitles_worker.py', 'update_checker.py')) { Add-Copy (Join-Path $payload ('tools\' + $tool)) ($data + '/tools/' + $tool) }
     Add-Tree (Join-Path $payload 'worker_assets') ($data + '/worker_assets')
-    # Self-contained uninstaller and setup library inside the data folder.
-    foreach ($name in @('setup.ps1', 'engine.ps1', 'discover.ps1', 'ui.ps1')) { Add-Copy (Join-Path $Package.ScriptRoot $name) ($data + '/installer/' + $name) }
-    foreach ($name in @('uninstall.ps1', 'uninstall-in-folder.bat')) {
-        $targetName = $name
-        if ($name -eq 'uninstall-in-folder.bat') { $targetName = 'uninstall.bat' }
+    # Self-contained uninstaller / updater and setup library inside the data folder.
+    foreach ($name in @('setup.ps1', 'engine.ps1', 'discover.ps1', 'ui.ps1', 'update.ps1')) { Add-Copy (Join-Path $Package.ScriptRoot $name) ($data + '/installer/' + $name) }
+    foreach ($name in @('uninstall.ps1', 'uninstall-in-folder.bat', 'update-in-folder.bat')) {
+        $targetName = $name -replace '-in-folder', ''
         Add-Copy (Join-Path $Package.Root ('installer\' + $name)) ($data + '/' + $targetName)
     }
     Add-Tree (Join-Path $Package.ScriptRoot 'i18n') ($data + '/installer/i18n')

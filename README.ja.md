@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · [English](README.en.md) · [繁體中文](README.zh-Hant.md) · **日本語** · [한국어](README.ko.md) · [Русский](README.ru.md)
 
-> 現在のバージョン：**v0.4.9** · [リリースをダウンロード](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) · [GTA6-Mods 紹介ページ](https://gta6-mods.fr/zh/gtavi-nativesubtitles/)
+> 現在のバージョン：**v0.5.2** · [リリースをダウンロード](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) · [GTA6-Mods 紹介ページ](https://gta6-mods.fr/zh/gtavi-nativesubtitles/)
 
 『Grand Theft Auto VI』**非公式 PC 移植版**向けの簡体字中国語ローカライズ MOD です。ゲームのネイティブ対話字幕を訳文に差し替えるのに加え、もともと字幕のないラジオ司会・歌詞・歩行者の雑談・警察無線にも字幕を付けます。
 
@@ -14,7 +14,7 @@
 | **音声キャプション** | ラジオ司会、歌詞、近くの歩行者の雑談、警察無線が対話字幕と同じスタイルで表示されます。ラジオは局名（例 `Afrobank FM: …`）、警察は `調度員` / `空中調度` / `警員` の接頭辞付き。歌詞と歩行者には接頭辞を付けません。 |
 | **6 分類ごとの設定** | 訳文ライブラリの 6 分類（ラジオ・ポッドキャスト／音楽・歌詞／NPC 会話／警察無線／マイルゼロ：基地・軍用無線／警察レポート補足）ごとに**表示 ON/OFF、配置、文字サイズ（60–180%）、話者・本文・縁取りの 3 色**を個別設定できます。配置は下部（ネイティブ位置）・上部・左右の細いサイド列から選べ、中央の視界を邪魔しません。4 つの配置エリアの位置範囲も調整可能です。 |
 | **ゲーム内設定パネル** | **F8**（変更可）またはポーズメニューから開きます。タブは 一般 → カテゴリ → 配置 → パネル → 更新 の 5 つ。変更は即時反映され `config.ini` に保存されるため再起動は不要です。パネル UI は **12 言語**に対応し、UI 言語と訳文言語は独立しています。 |
-| **更新チェック** | 「更新」タブで MOD 本体と訳文ライブラリの新版を**手動**確認し、更新するかどうかを個別に選べます。ダウンロードは SHA256 検証付きで、ゲーム終了後に自動インストールされます（旧ファイルはバックアップ、`config.ini` は保持）。 |
+| **更新チェック** | 「更新」タブで MOD 本体と訳文ライブラリの新版を**手動**確認し、更新するかどうかを個別に選べます。ダウンロードは SHA256 検証付きで、ゲーム終了後に自動インストールされます（旧ファイルはバックアップ、`config.ini` は保持）。 GitHub に直接接続できない場合はプロキシを使えます。独立した `Update.bat` でも更新できます（下記参照）。 |
 
 **導入前に確認しておきたい範囲**
 
@@ -25,14 +25,14 @@
 ## 動作環境・前提条件
 
 1. **Windows 10/11 x64** で、起動可能な**非公式 PC 移植版『GTA VI』**が導入済みであること（本リリースは Scarlett 対応：`game\game_scarlett_master.exe`、PE タイムスタンプ `0x6AF783D4`）。
-2. **VISE 互換ローダー**（[VISE の導入方法](https://gta6-mods.fr/zh/vise-vi-script-extender/)）：Vodka 系ランナーは `plugins\`、ViceHook / LARP は `mods\` に ASI を読み込みます。本 MOD は ASI プラグインのため、いずれかが必要です。
+2. **ASI ローダー**（本 MOD は ASI プラグインのため、いずれかのローダーが必要です。セットアップウィザードが自動認識します）：VISE（[VISE 導入方法](https://gta6-mods.fr/zh/vise-vi-script-extender/)、Vodka 系ランナーの `plugins\`）、ViceHook / LARP / AudacityHook（`mods\`）、ScriptHook VI（`mods\GtaNativeSub\`）、または汎用の ASI プロキシローダー。一覧は [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) を参照してください。
 3. **ゲームフォントに中国語グリフがあること**。無い場合は訳文が □ 表示になります。
 4. インストール前に**ゲームとランナーを終了**させること。空き容量は約 600 MB（ZIP 約 240 MB、展開後は更大）。
 5. 音声キャプションには同梱の `GtaSub.asi` 音声プローブとポータブル Python ランタイムが必要です。無い場合はネイティブ対話字幕の置換のみ動作します。
 
 ## インストール手順
 
-1. [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) から `GtaNativeSub-0.5.1-scarlett-6AF783D4.zip` を入手して展開します（SHA256：`936eb4d7f159d29070c607f65436302395cf982354219aa1a8eb9d47511caa54`）。
+1. [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) から `GtaNativeSub-0.5.2-scarlett-6AF783D4.zip` を入手して展開します（SHA256：`44f8563b1200cdecfc440f6422c934e30deed7dabffc839b1a391e3b5a4dea4e`）。
 2. **展開先フォルダの `Install.bat` をダブルクリックします。** セットアップウィザードは Windows の言語で表示され（簡体字／繁体字中国語、英語、日本語、韓国語、ロシア語、スペイン語、ポルトガル語、フランス語、ドイツ語、イタリア語、ポーランド語）、次を自動検出します。
 
    - **ゲームフォルダー**：実行中のプロセス、Windows の最近使ったプログラム、各ランチャーの設定ファイル（例：VODKA の `launcher-config.json`）、ショートカット、Steam／Epic／Rockstar のライブラリ、よくあるフォルダー名、および時間制限付きの全ドライブ検索；
@@ -82,6 +82,16 @@
 
 更新とアンインストールは、ファイルごとに SHA256 を検証したバックアップを作成してから、この MOD のファイルだけをごみ箱へ移動します。更新時は `config.ini` の設定を保持し、新バージョンで追加されたオプションは既定値で補われます。フォルダー内のこの MOD 以外のファイル（例：別途インストールした `GtaSub\`）は事前に確認するので、他の MOD に触れることはありません。
 
+**オンライン更新（推奨）**：パッケージフォルダーの `Update.bat`（中国語で「更新」という名前の bat ファイルも同じ）をダブルクリックします。インストール後は MOD フォルダー内の `GtaNativeSub\update.bat` も使えます。GitHub の最新版を照会してインストール済みバージョンと比較し、リリース ZIP（約 240 MB）をダウンロードして GitHub 公開の SHA-256 と照合し、新しいパッケージのセットアップウィザードを起動して更新を完了します。主なスイッチ：
+```bat
+Update.bat                      :: 新しいバージョンをダウンロードしてセットアップを起動
+Update.bat -Check               :: 新しいバージョンがあるかだけ確認
+Update.bat -Proxy http://127.0.0.1:7890   :: GitHub がブロックされている環境でプロキシを使う
+Update.bat -DownloadOnly        :: 先にダウンロードし、ゲーム終了後に Update.bat -Apply で適用
+```
+
+`-Proxy` を指定しない場合、`HTTPS_PROXY` / `HTTP_PROXY` 環境変数や Windows のシステムプロキシが自動的に使われます。パッケージ全体ではなくこの小さなアップデータだけを入手したい場合は、[Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) ページの `GtaNativeSub-Updater-<バージョン>.zip` をダウンロードしてください。ゲーム内の「更新」タブもプロキシに対応しています：`<ローダーフォルダー>\GtaNativeSub\config.ini` 末尾の `[update]` セクションで `proxy=` にプロキシアドレス（例 `http://127.0.0.1:7890`）を設定します。再起動は不要です。
+
 ## ゲーム内での操作
 
 **F8** でパネルの開閉。`Tab` / `Shift+Tab` でタブ切替、`↑` `↓` で行選択、`←` `→` で値の変更（長押しで連続調整、離すと即停止）、`Enter` で決定・詳細ページへ、`Esc` で戻る・閉じる、です。
@@ -99,11 +109,15 @@
 
 | 音声キャプション（模擬画面） | 設定パネル · カテゴリ タブ |
 | --- | --- |
+| ゲーム内スクリーンショット：中国語の会話字幕と F8 設定パネル |
+| --- |
+| <img src="docs/images/ingame-panel-zh-Hans.jpg" width="640" alt="ゲーム内スクリーンショット：GTA VI の画面に重なった中国語会話字幕と GtaNativeSub 設定パネル"> |
+
 | <img src="docs/images/demo-overlay-captions.png" width="440" alt="音声キャプション例：上部ラジオ、左右に警察無線、下部にネイティブ対話字幕"> | <img src="docs/images/panel-categories.png" width="440" alt="設定パネルのカテゴリ タブ"> |
 | **カテゴリ スタイル画面**：表示・配置・文字サイズ・3 色 | **更新タブ**：MOD と訳文の手動チェック |
 | <img src="docs/images/panel-style.png" width="440" alt="カテゴリ スタイル画面"> | <img src="docs/images/panel-update.png" width="440" alt="更新タブ"> |
 
-> これらはプラグイン自身の描画コードで模擬ゲーム画面とサンプル訳文を使って生成した**デモ画像であり、実機スクリーンショットではありません**。
+> 上の画像はゲーム内で撮影した実際のスクリーンショットです（パネルはバージョン 0.4.9 のもので、以降のバージョンもレイアウトは同じで、右上のバージョン表示はインストール済みバージョンに従います）。下の画像はプラグイン自身の描画コードで模擬ゲーム画面とサンプル訳文を使って生成した**デモ画像であり、実機スクリーンショットではありません**。
 
 ## 翻訳元
 

@@ -2,7 +2,7 @@
 
 **简体中文** · [English](README.en.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md)
 
-> 当前版本 **v0.4.9** · [下载发布包](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) · [GTA6-Mods 介绍页](https://gta6-mods.fr/zh/gtavi-nativesubtitles/)
+> 当前版本 **v0.5.2** · [下载发布包](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) · [GTA6-Mods 介绍页](https://gta6-mods.fr/zh/gtavi-nativesubtitles/)
 
 给 GTA VI PC 非官方移植版用的中文本地化 Mod：**把游戏原生对白字幕替换成简体中文，并给电台、歌词、路人闲聊、警察调度等原本没有字幕的音频补上字幕**。
 
@@ -14,7 +14,7 @@
 | **音频字幕** | 电台主持人、音乐歌词、附近路人、警察调度会显示成原生对白风格的字幕；电台带电台名前缀（如 `Afrobank FM: …`），警用语音带 `调度员` / `空中调度` / `警员` 前缀，歌词和路人不加前缀。 |
 | **分类自定义** | 按译文库六个分类（广播和播客、音乐和歌词、NPC对话、警用无线电、零英里：基地和军用无线电、警务报道补充）分别设置：**显示开关、位置、字号（60–180%）、说话人/正文/描边颜色**。位置可选底部原生字幕位、顶部、左侧或右侧贴边窄栏（不挡画面中央），四个位置的范围也能调。 |
 | **游戏内面板** | 按 **F8**（可改成别的键）或在暂停菜单进入，五个页签：通用 / 分类 / 位置 / 面板 / 更新。改任何一项立即生效并自动写回 `config.ini`，无需重启。面板语言支持 12 种语言，且「面板显示语言」与「译文语言」互不干扰。 |
-| **检查更新** | 「更新」页可手动检查本 Mod 与翻译库是否有新版，**由你选择是/否**；下载校验 SHA256，游戏退出后自动安装并备份旧文件，保留你的 `config.ini`。 |
+| **检查更新** | 「更新」页可手动检查本 Mod 与翻译库是否有新版，**由你选择是/否**；下载校验 SHA256，游戏退出后自动安装并备份旧文件，保留你的 `config.ini`。无法直连 GitHub 时可以走代理，也可以用独立的 `Update.bat` 更新（见下文）。 |
 
 **边界（先确认是否适合你）**
 
@@ -25,14 +25,14 @@
 ## 前置条件
 
 1. **Windows 10/11 x64**，且已装好可正常进游戏的 GTA VI PC 非官方移植版（本版针对 Scarlett：`game\game_scarlett_master.exe`，PE 时间戳 `0x6AF783D4`）。
-2. **VISE 兼容加载器**（[VISE 安装说明](https://gta6-mods.fr/zh/vise-vi-script-extender/)）：Vodka 系 runner 装到 `plugins\`，或 ViceHook / LARP 装到 `mods\`。本 Mod 是 ASI 插件，必须由这类加载器载入。
+2. **ASI 加载器**（本 Mod 是 ASI 插件，必须由这类加载器载入，安装向导会自动识别）：VISE（[VISE 安装说明](https://gta6-mods.fr/zh/vise-vi-script-extender/)，Vodka 系 runner 的 `plugins\`）、ViceHook / LARP / AudacityHook（`mods\`）、ScriptHook VI（`mods\GtaNativeSub\`），或只有代理 DLL 的普通 ASI 加载器。完整列表见 [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md)。
 3. **游戏自带中文字形**，否则译文会显示成方块。
 4. 安装前**关闭游戏和启动器**，磁盘预留约 600 MB（压缩包约 240 MB，解压安装后更多）。
 5. 音频字幕依赖包内的 `GtaSub.asi` 探针与随包 Python 运行时；缺它时仅原生对白替换生效。
 
 ## 安装步骤
 
-1. 从 [GitHub Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) 下载 `GtaNativeSub-0.5.1-scarlett-6AF783D4.zip` 并解压（SHA256：`936eb4d7f159d29070c607f65436302395cf982354219aa1a8eb9d47511caa54`）。
+1. 从 [GitHub Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) 下载 `GtaNativeSub-0.5.2-scarlett-6AF783D4.zip` 并解压（SHA256：`44f8563b1200cdecfc440f6422c934e30deed7dabffc839b1a391e3b5a4dea4e`）。
 2. **双击解压目录里的 `安装.bat`（或 `Install.bat`）**。安装向导按系统语言显示（简体 / 繁体中文、英语、日语、韩语、俄语、西班牙语、葡萄牙语、法语、德语、意大利语、波兰语），自动查找：
 
    - **游戏目录**：运行中的进程、Windows 最近运行记录、各启动器的配置文件（例如 VODKA 的 `launcher-config.json`）、快捷方式、Steam / Epic / Rockstar 库、常见目录名，以及限时全盘搜索；
@@ -82,6 +82,17 @@
 
 更新和卸载都会先做逐文件 SHA-256 校验的备份，再把本 Mod 的文件移到回收站；更新时 `config.ini` 里的设置会保留，新版本新增的选项按默认值补上。目录里不属于本 Mod 的文件（例如单独安装的 `GtaSub\`）会先询问，不会误删其他 Mod。
 
+**在线更新（推荐）**：不用手动找新版本，双击包目录里的 `Update.bat`（或 `更新.bat`；装好以后 Mod 目录里的 `GtaNativeSub\update.bat` 也可以）。它会查询 GitHub 上的最新版本，和本机已安装的版本对比，下载发布包（约 240 MB）并与 GitHub 公布的 SHA-256 比对，然后启动新包的安装向导完成更新。常用参数：
+
+```bat
+Update.bat                      :: 有新版本就下载并启动安装向导
+Update.bat -Check               :: 只看看有没有新版本
+Update.bat -Proxy http://127.0.0.1:7890   :: 无法直连 GitHub 时走代理
+Update.bat -DownloadOnly        :: 先下载，关掉游戏后 Update.bat -Apply 再安装
+```
+
+不指定 `-Proxy` 时会自动使用 `HTTPS_PROXY` / `HTTP_PROXY` 环境变量或 Windows 系统代理。只想下载这个小小的更新脚本、不下载整个发布包时，在 [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) 页面下载 `GtaNativeSub-Updater-<版本>.zip` 即可。游戏内「更新」页同样可以走代理：编辑 `<加载器目录>\GtaNativeSub\config.ini`，在末尾的 `[update]` 段把 `proxy=` 填成你的代理地址（例如 `http://127.0.0.1:7890`），不用重启游戏。
+
 ## 游戏内怎么用
 
 按 **F8** 开关面板，用 `Tab` / `Shift+Tab` 切页，`↑` `↓` 选行，`←` `→` 改值（长按连续调，松手即停），`Enter` 确认或进入详情页，`Esc` 返回或关闭面板。
@@ -97,13 +108,17 @@
 
 ## 演示
 
+| 实机画面：游戏内对白字幕 + F8 设置面板（简体中文） |
+| --- |
+| <img src="docs/images/ingame-panel-zh-Hans.jpg" width="640" alt="实机截图：GTA VI 画面中的中文对白字幕与 GtaNativeSub 设置面板"> |
+
+> 上图为玩家实机截图（画面中的面板来自 0.4.9 版，之后的版本面板布局相同，右上角版本号随版本更新）。下面的图由插件自身的渲染代码在离线预览程序中生成，使用模拟的游戏画面与示例译文，**不是实机截图**。
+
 | 音频字幕效果（模拟画面） | 设置面板 · 分类页 |
 | --- | --- |
 | <img src="docs/images/demo-overlay-captions.png" width="440" alt="音频字幕示意：顶部电台、左右警用无线电、底部原生对白字幕"> | <img src="docs/images/panel-categories.png" width="440" alt="设置面板分类页"> |
 | **分类样式页**：开关、位置、字号与三色 | **更新页**：手动检查 Mod 与翻译库版本 |
 | <img src="docs/images/panel-style.png" width="440" alt="分类样式页"> | <img src="docs/images/panel-update.png" width="440" alt="更新页"> |
-
-> 演示图由插件自身渲染代码在离线预览程序中生成，使用模拟游戏画面与示例译文，**不是实机截图**。
 
 ## 翻译来源
 

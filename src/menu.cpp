@@ -13,6 +13,7 @@
 
 #include "i18n.h"
 #include "update.h"
+#include "version.h"
 
 namespace nsr {
 namespace {
@@ -86,7 +87,7 @@ constexpr int kTabItems[kTabCount][kMaxTabItems] = {
     {kItemCheckUpdates, kItemUpdateMod, kItemUpdateTranslation, kItemUpdateInfo, -1, -1, -1},
 };
 
-const char* const kBadge = "0.4.9";
+const char* const kBadge = NSR_VERSION;
 
 int SlotOfItem(int tab, int item) {
     if (tab < 0 || tab >= kTabCount) return -1;

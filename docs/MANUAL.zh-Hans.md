@@ -34,7 +34,7 @@
 - 选择「是」后由随包 Python 运行时下载对应 release 资产并校验 **SHA256**；为不破坏正在运行的游戏，资产先暂存到 `GtaNativeSub\updates\downloads`，同时写入 `pending.json`、`apply_update.bat` 与后台等待进程，**等游戏退出后自动安装**（旧文件备份到 `updates\backup`，用户 `config.ini` 原样保留）。翻译库更新会从上游 `pack.<locale>.zip` 用 `tools\build_translation_map.py` 重建 `data\<locale>.nsr`（zh-Hans 同时重建 `worker_assets\gtasub_subs.pack.sqlite`）。
 - 不会在启动游戏时自动联网；离线或 GitHub 不可达时只在「更新状态」行提示错误，已安装文件保持不变。
 
-> 当前版本 **0.4.9**。附带一个已静态核验的构建 profile（`game_scarlett_master.exe`，PE 时间戳 `0x6AF783D4`），是否可用取决于你的游戏构建与所装加载器。
+> 当前版本 **0.5.2**。附带一个已静态核验的构建 profile（`game_scarlett_master.exe`，PE 时间戳 `0x6AF783D4`）和一个按 `subtitle_add` 函数序言自动匹配的签名 profile（0.5.0 起），是否可用取决于你的游戏构建与所装加载器。
 
 ## 演示
 
@@ -46,7 +46,13 @@
 | **更新页**：同时显示本 Mod 与翻译库版本、检查按钮与状态行 | **更新确认页**：是 / 否，明确由用户决定是否下载 |
 | <img src="images/panel-update.png" width="440" alt="设置面板更新页"> | <img src="images/panel-update-confirm.png" width="440" alt="更新确认页"> |
 
-> 以上为演示图，由插件自身的渲染代码（`src/overlay.cpp`）在离线预览程序中生成，使用模拟的游戏画面与示例译文，**不是实机游戏截图**；徽章版本 0.4.9，界面分别展示简体中文与英文（`menu_language` 支持 12 种语言）。
+### 实机截图
+
+| 游戏内对白字幕 + F8 设置面板（简体中文） |
+| --- |
+| <img src="images/ingame-panel-zh-Hans.jpg" width="640" alt="实机截图：GTA VI 画面中的中文对白字幕与 GtaNativeSub 设置面板"> |
+
+> 实机截图中的面板来自 0.4.9 版；之后的版本面板布局相同，右上角徽章显示实际安装的版本（0.5.2 起徽章、`VISE_PLUGIN_ENTRY` 版本与 `NOTICE.txt` 同出于 `src/version.h`）。上面几张演示图由插件自身的渲染代码（`src/overlay.cpp`）在离线预览程序中生成，使用模拟的游戏画面与示例译文，**不是实机游戏截图**；界面分别展示简体中文与英文（`menu_language` 支持 12 种语言）。
 
 ## 翻译来源
 
@@ -78,6 +84,8 @@
 - **安全安装**：下载只接受 GitHub HTTPS 域名并校验资产 SHA256；游戏运行中不会覆盖 `GtaNativeSub.asi` 或 `data\*.nsr`，而是暂存到 `updates\downloads` 并等待游戏进程退出后自动替换，旧文件备份在 `updates\backup`，`updates\applied.log` 记录结果。也可在游戏关闭后手动运行 `GtaNativeSub\updates\apply_update.bat`。
 - **译文归属**：翻译内容仍来自 [LocalizationPlus](#翻译来源)（CC BY-SA 4.0，署名 LocalizationPlus translation contributors），本功能只负责检查与获取上游发布包，不改写译文。
 - **离线行为**：不自动联网；网络失败时状态行显示「无法连接更新服务器」及简短原因，不影响字幕替换与音频字幕桥。
+- **代理**：无法直连 GitHub 时，在 `config.ini` 末尾的 `[update]` 段把 `proxy=` 填成 HTTP 代理地址（例如 `http://127.0.0.1:7890`），面板的检查与下载都会走它，无需重启游戏；留空则使用 Windows 系统代理与 `HTTPS_PROXY` / `HTTP_PROXY` 环境变量。状态行提示 `GitHub unreachable - set [update] proxy` 即表示需要这样设置。详细原因记录在 `GtaNativeSub\updates\checker.log`。
+- **包外更新脚本**：`Update.bat` / `更新.bat`（安装后还有 `<loader>\GtaNativeSub\update.bat`）不依赖游戏内面板，见下文「在线更新」。
 
 ## 目录
 
@@ -110,7 +118,7 @@
 - **安全回退**：构建不匹配、首字节校验失败、文本解析失败、未命中译文，任一步不通过都保留原文，并在日志里写明原因。
 - **译文索引**：`NSR` 索引支持精确匹配、规范化匹配（标点/空白/大小写差异）、说话人变体匹配和可选模糊匹配。
 - **运行期可调**：游戏内按 F8（默认，可在面板「菜单快捷键」行自定义）打开设置面板，或从暂停菜单条目进入；开关与调参立即生效并写回 `config.ini`，无需重启。面板打开时按键由钩子拦截不会传给游戏（见「游戏内设置菜单」）。
-- **可安装可卸载**：安装前校验加载器、游戏构建、发布包完整性，复制后逐个校验 SHA-256；卸载先做校验备份再送入回收站。两者默认都是**预演模式**，必须加 `-Execute` 才真正改动文件。
+- **可安装可卸载**：安装前校验加载器、游戏构建、发布包完整性，复制后逐个校验 SHA-256；更新与卸载先做校验备份再送入回收站。`uninstall.ps1` / `reinstall.ps1` 默认只**预演**，必须加 `-Execute` 才真正改动文件；`安装.bat` 向导则在确认摘要后才写入。
 - **构建即测试**：`build.ps1 -Test` 编译插件并跑单元测试与八组端到端集成测试。
 
 ## 环境要求
@@ -118,7 +126,7 @@
 | 项目 | 要求 |
 | --- | --- |
 | 系统 | Windows 10/11 x64 |
-| 加载器 | VISE 主机（如 Vodka 系 runner，装到 `plugins\`），或 ViceHook / LARP 原生 `mods\` 目录（`install.ps1 -LoaderDirectory mods`） |
+| 加载器 | VISE 主机（如 Vodka 系 runner 的 `plugins\`）、ViceHook / AudacityHook（`mods\`）、ScriptHook VI（`mods\GtaNativeSub\`），或任意代理 DLL ASI 加载器（0.5.0 起无宿主自举）；安装向导自动识别，也可用 `-LoaderDirectory` 指定 |
 | 游戏 | `<游戏目录>\game\game_scarlett_master.exe`，且 PE 时间戳与 `profiles` 中的 profile 一致 |
 | 宿主能力 | 字幕 hook 必需；`keyboard`（面板快捷键与面板按键）与 `pause_menu`（暂停菜单入口）用于设置菜单，缺失只影响界面，不影响替换。设置面板和音频字幕（默认 `caption_render=overlay`）均由插件自绘的分层窗口渲染，不依赖宿主 `overlay_draw` |
 | 字体 | 游戏需具备中文字形，否则译文显示为方块 |
@@ -143,8 +151,9 @@
 发布包解压后的结构：
 
 ```text
-GtaNativeSub-0.5.1-scarlett-6AF783D4/
+GtaNativeSub-0.5.2-scarlett-6AF783D4/
   Install.bat  Uninstall.bat  安装.bat  卸载.bat     双击入口，转交给 installer\setup.ps1
+  Update.bat  更新.bat                               在线更新，转交给 installer\update.ps1
   GtaNativeSub.asi
   GtaSub.asi            音频探针（AudioProbe，原样分发）
   GtaNativeSub\
@@ -159,7 +168,8 @@ GtaNativeSub-0.5.1-scarlett-6AF783D4/
     setup.ps1  engine.ps1  discover.ps1  ui.ps1     安装向导（安装 / 更新 / 修复 / 移动 / 卸载）
     install.ps1  uninstall.ps1  reinstall.ps1      命令行入口
     i18n\*.json                                     12 种界面语言
-    Install.bat  Uninstall.bat  Update.bat  安装.bat  卸载.bat  重装.bat  uninstall-in-folder.bat
+    Install.bat  Uninstall.bat  Update.bat  update-in-folder.bat  安装.bat  卸载.bat  重装.bat  更新.bat
+    UPDATER-README.*.txt                            独立更新包里的说明文字
   source\            完整源码副本（src / gamesub / tools / tests / third_party / build.ps1 / installer）
   SHA256SUMS.txt
 ```
@@ -254,6 +264,28 @@ GtaNativeSub-0.5.1-scarlett-6AF783D4/
 `reinstall.ps1` 是 `setup.ps1 -Action Update` 的封装：先确认新包载荷完整（含音频桥运行时与 `GtaSub.asi`，缺文件就拒绝动旧安装），再把旧版本文件逐个校验备份到 `<loader>\.disabled\GtaNativeSub-<旧版本>-to-<新版本>-backup-<时间戳>`，移入回收站，安装新包，然后**合并 `config.ini`**：保留你改过的每一行，新版本新增的键 / 节按默认值追加；若新包安装失败，自动从备份恢复旧版本。旧版本是 0.4.x 的安装记录（文件名列表）或没有记录也同样处理。成功输出 `REINSTALL_OK|<备份目录>`。
 
 「移动到其他目录」在向导菜单里选择即可：先在新位置安装并校验，再卸载旧位置（旧位置的备份保留）。
+
+### 在线更新（`Update.bat`）
+
+`Update.bat` / `更新.bat`（安装后为 `<loader>\GtaNativeSub\update.bat`）不需要先手动下载新包：
+
+1. 请求 `https://api.github.com/repos/renyoutianming/GTAVI-NativeSubtitles/releases/latest`，读取最新版本号、发布日期、资产名、大小和 GitHub 公布的 SHA-256 `digest`；
+2. 列出本机已安装的 GtaNativeSub（安装记录、注册表记录、常见启动器目录与限时磁盘搜索；解压后的安装包目录不算安装）及其版本；
+3. 已是最新则直接结束；否则下载 `GtaNativeSub-<版本>-scarlett-6AF783D4.zip` 到 `%LOCALAPPDATA%\GtaNativeSub\updates\`，显示进度，校验大小与 SHA-256（不符则删除并报错）；
+4. 解压到 `updates\package-<版本>\`，启动其中的 `installer\setup.ps1 -Action Update`（未安装时为 `-Action Install`），由向导完成校验备份、保留 `config.ini` 的更新；游戏运行中只下载，提示关闭游戏后用 `-Apply` 安装。
+
+| 参数 | 作用 |
+| --- | --- |
+| `-Proxy http://127.0.0.1:7890` | 通过 HTTP 代理访问 GitHub（仅支持 `http://` / `https://` 前缀） |
+| `-Check` | 只显示最新版本与是否有更新，不下载 |
+| `-DownloadOnly` | 只下载并校验 |
+| `-Apply` | 安装此前下载的包；此时 GitHub 不可达也可用本地已有的最新包 |
+| `-All` | 更新本机所有副本（默认只更新找到的那一份，多份时由安装向导选择） |
+| `-RunnerPath` / `-LoaderDirectory` / `-Language` / `-Yes` / `-NoPause` | 转交给安装向导 |
+
+未指定 `-Proxy` 时依次使用环境变量 `HTTPS_PROXY` / `https_proxy` / `HTTP_PROXY` / `http_proxy` / `ALL_PROXY` / `all_proxy`，都没有则使用 Windows 系统代理。只下载 URL 主机为 `github.com`、`objects.githubusercontent.com`、`release-assets.githubusercontent.com` 的资产。日志在 `%LOCALAPPDATA%\GtaNativeSub\logs\setup-*.log`。
+
+Releases 页面另附 `GtaNativeSub-Updater-<版本>.zip`（约 100 KB）：只含 `Update.bat`、`update.ps1`、探测库和 12 种语言文案，方便无法直连 GitHub 的用户先拿到更新脚本。
 
 ## 游戏内设置菜单
 
@@ -400,7 +432,7 @@ outline_color_police_report=#000000
 
 | 日志 | 含义 |
 | --- | --- |
-| `GtaNativeSub 0.4.9 loader=VISE ...` | 插件已加载，记录镜像基址、大小、时间戳 |
+| `GtaNativeSub 0.5.2 loader=VISE ...` | 插件已加载（版本号与 `NOTICE.txt` 一致），记录实际宿主、镜像基址、大小、时间戳 |
 | `profile=... kind=subtitle_add ...` | 选中哪个 profile、hook 类型、RVA、编码 |
 | `translation map loaded: records=...` | 译文库加载成功及记录数 |
 | `native subtitle hook installed` | hook 安装成功 |
@@ -531,7 +563,7 @@ manager_slot_rva=0x0AB83DC8     ; 全局槽 *(uint64_t*)，getter 为空时的�
 | `test_integration.exe`（默认） | VISE 加载、hook 安装、命中替换、未命中回退 |
 | `--bad-profile` | 构建不匹配时拒绝挂钩且不改动原文 |
 | `--subtitle-add` | 字幕入队函数第三参数替换与回退 |
-| `--menu` | F8 打开自绘面板（F9 不再打开；中文文案，徽章 0.4.9，五个页面标签「通用\|分类\|位置\|面板\|更新」）；打开时输入捕获已生效、关闭后释放；**吞键策略**（面板打开时方向键/Enter/Esc/Backspace/Tab/F8 吞掉，WASD/K/空格/F1 放行；捕获新快捷键时任意键都吞；关闭后不吞）；**按键松开即停**（按住 → 重复 → 抬起后继续发送带 REPEAT 的过期事件也不改变数值，`held=` 状态跟踪）；Tab / Shift+Tab 切页并记住各页光标；通用页开关实时生效；位置页五项范围调整（`top_y/bottom_y/side_y/side_width/side_inset`）；分类页摘要「位置 · 字号」与 ←→ 位置切换，Enter 进入样式页（显示开关、位置、字号、说话人/正文/描边颜色）实时生效并回写 `config.ini`、不影响其他分类，Esc 从样式页只返回分类列表，返回行同样可用，配置回写保留注释/未知键；面板页显示语言循环、翻译语言切换 en-US / zh-Hans（译文索引、实际文本、`locale`/`database` 与自动面板语言同步）、快捷键捕获（保留键含 Tab 被忽略、捕获中全吞、Esc 取消、改绑 `K` 后吞键策略跟随、F8 失效而 `K` 开关面板、再改回 `F8` 并写回）；重新加载、恢复默认设置、关闭面板行；暂停菜单进入与 Esc 退出、关闭后停止显示；**更新页与确认页**（注入模拟版本状态，断言 `本地 → 远端`、是/否确认页、Esc 取消、「是」触发下载器并回显离线状态） |
+| `--menu` | F8 打开自绘面板（F9 不再打开；中文文案，徽章显示当前版本号，五个页面标签「通用\|分类\|位置\|面板\|更新」）；打开时输入捕获已生效、关闭后释放；**吞键策略**（面板打开时方向键/Enter/Esc/Backspace/Tab/F8 吞掉，WASD/K/空格/F1 放行；捕获新快捷键时任意键都吞；关闭后不吞）；**按键松开即停**（按住 → 重复 → 抬起后继续发送带 REPEAT 的过期事件也不改变数值，`held=` 状态跟踪）；Tab / Shift+Tab 切页并记住各页光标；通用页开关实时生效；位置页五项范围调整（`top_y/bottom_y/side_y/side_width/side_inset`）；分类页摘要「位置 · 字号」与 ←→ 位置切换，Enter 进入样式页（显示开关、位置、字号、说话人/正文/描边颜色）实时生效并回写 `config.ini`、不影响其他分类，Esc 从样式页只返回分类列表，返回行同样可用，配置回写保留注释/未知键；面板页显示语言循环、翻译语言切换 en-US / zh-Hans（译文索引、实际文本、`locale`/`database` 与自动面板语言同步）、快捷键捕获（保留键含 Tab 被忽略、捕获中全吞、Esc 取消、改绑 `K` 后吞键策略跟随、F8 失效而 `K` 开关面板、再改回 `F8` 并写回）；重新加载、恢复默认设置、关闭面板行；暂停菜单进入与 Esc 退出、关闭后停止显示；**更新页与确认页**（注入模拟版本状态，断言 `本地 → 远端`、是/否确认页、Esc 取消、「是」触发下载器并回显离线状态） |
 | `--menu-en` | 字幕库 `locale=en-US` 时面板自动显示英文（标题、四个标签、通用/分类/位置/面板页文案、分类摘要 `Top · 100%`、底部提示，默认快捷键 F8、翻译语言显示 `English (en-US)`），分类样式页英文文案与色块，Esc 返回分类列表；手动切换显示语言为简体/繁體中文并回到 `auto` 后恢复英文，校验 `menu_language` 写回；再在「翻译语言」行把译文库切到 zh-Hans（面板随 `auto` 变中文、实际译文变中文、`locale/database` 写回）并切回 en-US |
 | `--bridge` | `caption_render=native` 且不调用真实 `subtitle_add` 模拟实机：桥接经 profile `[subtitle]` getter 解析假管理器，真实启动便携 Python worker，写入探针夹具后依次收到 music / radio / NPC / police 四类原生字幕，校验管理器、入队参数（含电台名 / `警员: ` 说话人前缀）与队列的 `speaker` 字段 |
 | `--no-manager` | 原生模式 + 管理器 getter/槽位均为空：worker 产出的 radio / music / dispatch 字幕被直接丢弃（`dropped caption (no native subtitle manager)`），不调用 `subtitle_add`、不绘制覆盖层字幕条，`bridge_worker.log` 正常生成 |

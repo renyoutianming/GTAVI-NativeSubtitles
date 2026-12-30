@@ -142,10 +142,65 @@ class UpdateCheckerTests(unittest.TestCase):
     def test_check_offline_reports_error(self):
         with mock.patch.object(uc, "api_json", side_effect=urllib.error.URLError("offline")):
             result = uc.check_updates(self.root, "zh-Hans")
-        self.assertIn("mod check failed", result["error"])
-        self.assertIn("translation check failed", result["error"])
+        # The panel shows a short, actionable hint; the reason is kept separately.
+        self.assertEqual(result["error"], uc.OFFLINE_HINT)
+        self.assertIn("mod check failed:", result["error_detail"])
+        self.assertIn("offline", result["error_detail"])
+        self.assertIn("translation check failed:", result["error_detail"])
+        self.assertLessEqual(len(result["error"]), 48)
         self.assertFalse(result["mod"]["update_available"])
         self.assertFalse(result["translation"]["update_available"])
+
+    def test_check_reports_non_network_errors_verbatim(self):
+        with mock.patch.object(uc, "api_json", side_effect=ValueError("bad json")):
+            result = uc.check_updates(self.root, "zh-Hans")
+        self.assertTrue(result["error"].startswith("mod check failed: bad json"))
+
+    def test_proxy_is_used_only_when_set(self):
+        seen = {}
+
+        class FakeOpener:
+            def open(self, request, timeout):
+                seen["proxy"] = True
+                return io.BytesIO(b"{}")
+
+        def fake_urlopen(request, timeout):
+            seen["direct"] = True
+            return io.BytesIO(b"{}")
+
+        url = "https://api.github.com/repos/a/b"
+        try:
+            uc.set_proxy("")
+            with mock.patch.object(uc.urllib.request, "urlopen", side_effect=fake_urlopen), \
+                    mock.patch.object(uc.urllib.request, "build_opener") as build:
+                uc.http_get(url)
+            self.assertTrue(seen.get("direct"))
+            self.assertFalse(seen.get("proxy"))
+            build.assert_not_called()
+
+            uc.set_proxy("http://127.0.0.1:7890")
+            with mock.patch.object(uc.urllib.request, "build_opener",
+                                   return_value=FakeOpener()) as build:
+                uc.http_get(url)
+            self.assertTrue(seen.get("proxy"))
+            handler = build.call_args.args[0]
+            self.assertEqual(handler.proxies, {"http": "http://127.0.0.1:7890",
+                                               "https": "http://127.0.0.1:7890"})
+            with self.assertRaises(ValueError):
+                uc.set_proxy("socks5://127.0.0.1:1080")
+            self.assertEqual(uc.proxy_in_use(), "http://127.0.0.1:7890",
+                             "an invalid value must not replace the current proxy")
+        finally:
+            uc.set_proxy("")
+
+    def test_version_matches_notice_and_sources(self):
+        notice = (ROOT / "NOTICE.txt").read_text(encoding="utf-8").splitlines()[0]
+        self.assertEqual(uc.version_tuple(notice), uc.version_tuple(uc.UPDATER_VERSION))
+        self.assertIn(f'"{uc.UPDATER_VERSION}"',
+                      (ROOT / "src" / "version.h").read_text(encoding="utf-8"))
+        self.assertIn(f"'{uc.UPDATER_VERSION}'",
+                      (ROOT / "installer" / "engine.ps1").read_text(encoding="utf-8"))
+        self.assertEqual(uc.USER_AGENT, f"GtaNativeSub-Updater/{uc.UPDATER_VERSION}")
 
     def test_prepare_and_apply_mod(self):
         archive = fake_mod_zip()

@@ -72,7 +72,7 @@ OverlayCaptionFn g_overlay_caption = nullptr;
 CaptionStyleFn g_caption_style = nullptr;
 InputStateFn g_input_state = nullptr;
 LibraryStateFn g_library_state = nullptr;
-SwallowFn g_swallow = nullptr;
+SwallowFn g_swallow = nullptr;
 HMODULE g_plugin = nullptr;
 
 std::string OverlayPanelText() {
@@ -487,7 +487,7 @@ int CheckUpdateTab(bool english) {
     }
     return 0;
 }
-
+
 void ClearSubtitleCalls() {
     std::lock_guard<std::mutex> guard(g_calls_lock);
     g_calls.clear();
@@ -747,7 +747,7 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    HMODULE plugin = LoadLibraryW(asi.c_str());
+    HMODULE plugin = LoadLibraryW(asi.c_str());
     g_plugin = plugin;
     if (!plugin) {
         std::cerr << "LoadLibrary failed: " << GetLastError() << '\n';
@@ -1126,7 +1126,7 @@ int main(int argc, char** argv) {
             {
                 const std::string panel = OverlayPanelText();
                 for (const char* needle :
-                     {"visible=1", "badge=0.4.9", "title=GtaNativeSub Settings",
+                     {"visible=1", "badge=0.5.2", "title=GtaNativeSub Settings",
                       "tab=0 count=5 tabs=General|Categories|Placement|Panel|Updates",
                       "row kind=0 index=0 on=1 label=Enabled value=ON",
                       "row kind=0 index=1 on=0 label=Fuzzy match value=OFF",
@@ -1383,7 +1383,7 @@ int main(int argc, char** argv) {
         PressKey(VK_F8);
         const std::string panel = OverlayPanelText();
         for (const char* needle :
-             {"visible=1", "badge=0.4.9", "title=GtaNativeSub 设置",
+             {"visible=1", "badge=0.5.2", "title=GtaNativeSub 设置",
               "tab=0 count=5 tabs=通用|分类|位置|面板|更新", "cursor=0",
               "row kind=0 index=0 on=1 label=启用字幕替换 value=开",
               "row kind=0 index=1 on=0 label=模糊匹配 value=关",

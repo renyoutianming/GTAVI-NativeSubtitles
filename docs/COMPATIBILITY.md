@@ -40,17 +40,7 @@
 
 找到多份安装时向导会让你选要操作哪一份；无人值守模式（`-Yes`）取评分最高的一个。只想看看结果：`.\installer\install.ps1 -DryRun`。
 
-旧的免参数自动探测仍然可用：
-
-```powershell
-# 先预演，不写任何文件
-.\installer\install.ps1 -DryRun
-
-# 确认目标无误后正式安装
-.\installer\install.ps1
-```
-
-探测顺序：环境变量 `VODKA_HOME`、`LARP_HOME`、`VICTORY_HOME`、`DARNER_HOME`、`GTA6_RUNNER_PATH`、`GTANATIVESUB_RUNNER`、`GTA6_GAME_PATH` → `%LOCALAPPDATA%\AmericasLauncher\sources\*` 与常见启动器目录 → `bin\`、`engine\`、`runtime\`、`runner\` 子目录 → 运行器附近两级内的 `game_scarlett_master.exe`（以 PE 时间戳 `0x6AF783D4` 或 `subtitle_add` 函数序言校验）。要限定扫描范围可加 `-SearchRoot "<目录>"`（只扫描该目录，跳过注册表 / 进程 / 快捷方式等机器级线索）。
+只想看看结果：`.\installer\install.ps1 -DryRun`；限定扫描范围可加 `-SearchRoot "<目录>"`（只扫描该目录，跳过注册表 / 进程 / 快捷方式等机器级线索）。游戏目录可以用环境变量 `GTA6_GAME_PATH` / `GTAVI_GAME_PATH` 预先指定，启动器目录可以用 `VODKA_HOME` / `LARP_HOME` / `VICTORY_HOME` / `DARNER_HOME` / `GTA6_RUNNER_PATH` / `GTANATIVESUB_RUNNER` 指定。
 
 ### 方式 B：手动指定
 
@@ -66,7 +56,11 @@
 
 ### 更新、修复、移动与卸载
 
-再运行一次 `安装.bat`，向导识别出已安装的版本后提供：**更新**（保留 `config.ini` 设置，新选项按默认值补上）、**修复**（同版本重装）、**移动到其他目录**、**卸载**。命令行入口不变：
+再运行一次 `安装.bat`，向导识别出已安装的版本后提供：**更新**（保留 `config.ini` 设置，新选项按默认值补上）、**修复**（同版本重装）、**移动到其他目录**、**卸载**。
+
+**在线更新**（0.5.2 起）：双击包目录里的 `Update.bat`（或 `更新.bat`；安装后为 `<loader>\GtaNativeSub\update.bat`）会查询 GitHub 最新版本、与本机已安装版本对比、下载发布包并校验 SHA-256，再启动新包的安装向导。无法直连 GitHub 时用 `Update.bat -Proxy http://127.0.0.1:7890`，或事先设置 `HTTPS_PROXY` 环境变量；只想要更新脚本可在 Releases 页面下载 `GtaNativeSub-Updater-<版本>.zip`。游戏内「更新」页的代理在 `config.ini` 的 `[update]` 段设置（`proxy=`）。
+
+命令行入口不变：
 
 ```powershell
 .\installer\reinstall.ps1 -Execute   # 更新 / 修复，默认只预演

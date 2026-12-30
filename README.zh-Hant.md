@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · [English](README.en.md) · **繁體中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md)
 
-> 目前版本 **v0.4.9** · [下載發布包](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) · [GTA6-Mods 介紹頁](https://gta6-mods.fr/zh/gtavi-nativesubtitles/)
+> 目前版本 **v0.5.2** · [下載發布包](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) · [GTA6-Mods 介紹頁](https://gta6-mods.fr/zh/gtavi-nativesubtitles/)
 
 給《GTA VI》PC 非官方移植版使用的中文本地化模組：**把遊戲原生對白字幕替換成譯文，並替電台、歌詞、路人閒聊、警察調度等本來沒有字幕的音訊補上字幕**。
 
@@ -14,7 +14,7 @@
 | **音訊字幕** | 電台主持人、音樂歌詞、附近路人、警察調度會以原生對白風格顯示。電台會冠上電台名稱（如 `Afrobank FM: …`），警用語音冠上 `調度員` / `空中調度` / `警員`；歌詞與路人不加前綴。 |
 | **分類自訂** | 依譯文庫六個分類（廣播和播客、音樂和歌詞、NPC對話、警用無線電、零英里：基地和軍用無線電、警務報道補充）分別設定：**顯示開關、位置、字號（60–180%）、說話人／正文／描邊顏色**。位置可選底部原生字幕位、頂部、左側或右側貼邊窄欄（不擋畫面中央），四個位置的範圍也可調整。 |
 | **遊戲內設定面板** | 按 **F8**（可自訂）或從暫停選單進入，共五個頁籤：通用／分類／位置／面板／更新。任何調整立即生效並自動寫回 `config.ini`，不用重開遊戲。面板支援 **12 種介面語言**，「面板顯示語言」與「譯文語言」各自獨立。 |
-| **檢查更新** | 「更新」頁可**手動**檢查本模組與譯文庫是否有新版，由你決定要或不要；下載會驗 SHA256，等遊戲關閉後自動安裝並備份舊檔，保留你的 `config.ini`。 |
+| **檢查更新** | 「更新」頁可**手動**檢查本模組與譯文庫是否有新版，由你決定要或不要；下載會驗 SHA256，等遊戲關閉後自動安裝並備份舊檔，保留你的 `config.ini`。 無法直連 GitHub 時可以使用代理，也可以用獨立的 `Update.bat` 更新（見下文）。 |
 
 **先確認適用範圍**
 
@@ -25,14 +25,14 @@
 ## 安裝前準備
 
 1. **Windows 10/11 x64**，且已裝好可正常進遊戲的《GTA VI》PC 非官方移植版（本版對應 Scarlett：`game\game_scarlett_master.exe`，PE 時間戳 `0x6AF783D4`）。
-2. **VISE 相容載入器**（[VISE 安裝說明](https://gta6-mods.fr/zh/vise-vi-script-extender/)）：Vodka 系 runner 裝到 `plugins\`，ViceHook / LARP 裝到 `mods\`。本模組是 ASI 外掛，必須由這類載入器載入。
+2. **ASI 載入器**（本模組是 ASI 外掛，必須由這類載入器載入，安裝精靈會自動辨識）：VISE（[VISE 安裝說明](https://gta6-mods.fr/zh/vise-vi-script-extender/)，Vodka 系 runner 的 `plugins\`）、ViceHook / LARP / AudacityHook（`mods\`）、ScriptHook VI（`mods\GtaNativeSub\`），或只有代理 DLL 的一般 ASI 載入器。完整清單見 [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md)。
 3. **遊戲字型需含中文字形**，否則譯文會顯示成方框。
 4. 安裝前請**關閉遊戲與啟動器**，磁碟預留約 600 MB（壓縮包約 240 MB，解開後更大）。
 5. 音訊字幕需要包內的 `GtaSub.asi` 音訊探針與可攜式 Python 執行環境；少了它們就只會有原生對白替換。
 
 ## 安裝步驟
 
-1. 到 [GitHub Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) 下載 `GtaNativeSub-0.5.1-scarlett-6AF783D4.zip` 並解壓（SHA256：`936eb4d7f159d29070c607f65436302395cf982354219aa1a8eb9d47511caa54`）。
+1. 到 [GitHub Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) 下載 `GtaNativeSub-0.5.2-scarlett-6AF783D4.zip` 並解壓（SHA256：`44f8563b1200cdecfc440f6422c934e30deed7dabffc839b1a391e3b5a4dea4e`）。
 2. **按兩下解壓資料夾裡的 `安裝.bat`（或 `Install.bat`）**。安裝精靈依系統語言顯示（簡體／繁體中文、英文、日文、韓文、俄文、西班牙文、葡萄牙文、法文、德文、義大利文、波蘭文），會自動尋找：
 
    - **遊戲目錄**：執行中的程序、Windows 最近執行記錄、各啟動器的設定檔（例如 VODKA 的 `launcher-config.json`）、捷徑、Steam／Epic／Rockstar 遊戲庫、常見資料夾名稱，以及限時的全碟搜尋；
@@ -82,6 +82,16 @@
 
 更新與解除安裝都會先做逐檔 SHA-256 校驗備份，再只把本模組的檔案移到資源回收桶；更新時會保留 `config.ini` 裡的設定，新版本新增的選項以預設值補上。資料夾裡不屬於本模組的檔案（例如另行安裝的 `GtaSub\`）會先詢問，不會動到其他模組。
 
+**線上更新（建議）**：不用自己找新版本，雙擊包目錄裡的 `Update.bat`（或檔名為「更新」的那個 bat）；安裝後 Mod 目錄裡的 `GtaNativeSub\update.bat` 也可以使用。它會查詢 GitHub 上的最新版本，與本機已安裝的版本比較，下載發布包（約 240 MB）並與 GitHub 公布的 SHA-256 比對，然後啟動新包的安裝精靈完成更新。常用參數：
+```bat
+Update.bat                      :: 有新版本就下載並啟動安裝精靈
+Update.bat -Check               :: 只看看有沒有新版本
+Update.bat -Proxy http://127.0.0.1:7890   :: 無法直連 GitHub 時走代理
+Update.bat -DownloadOnly        :: 先下載，關閉遊戲後再用 Update.bat -Apply 安裝
+```
+
+不指定 `-Proxy` 時會自動使用 `HTTPS_PROXY` / `HTTP_PROXY` 環境變數或 Windows 系統代理。只想下載這個小小的更新程式而不下載整個發布包時，到 [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) 頁面下載 `GtaNativeSub-Updater-<版本>.zip` 即可。遊戲內「更新」頁同樣可以走代理：編輯 `<載入器目錄>\GtaNativeSub\config.ini`，在末尾的 `[update]` 段把 `proxy=` 填成你的代理位址（例如 `http://127.0.0.1:7890`），不需要重新啟動遊戲。
+
 ## 遊戲內怎麼用
 
 按 **F8** 開關面板；`Tab` / `Shift+Tab` 切頁、`↑` `↓` 選項目、`←` `→` 調數值（長按連續調整，鬆手即停）、`Enter` 確認或進入細節頁、`Esc` 返回或關閉面板。
@@ -99,11 +109,15 @@
 
 | 音訊字幕效果（模擬畫面） | 設定面板 · 分類頁 |
 | --- | --- |
+| 實機畫面：遊戲內對白字幕 + F8 設定面板（簡體中文介面） |
+| --- |
+| <img src="docs/images/ingame-panel-zh-Hans.jpg" width="640" alt="實機截圖：GTA VI 畫面中的中文對白字幕與 GtaNativeSub 設定面板"> |
+
 | <img src="docs/images/demo-overlay-captions.png" width="440" alt="音訊字幕示意：頂部電台、左右警用無線電、底部原生對白字幕"> | <img src="docs/images/panel-categories.png" width="440" alt="設定面板分類頁"> |
 | **分類樣式頁**：開關、位置、字號與三色 | **更新頁**：手動檢查模組與譯文庫版本 |
 | <img src="docs/images/panel-style.png" width="440" alt="分類樣式頁"> | <img src="docs/images/panel-update.png" width="440" alt="更新頁"> |
 
-> 以上為外掛自身繪製程式在離線預覽中搭配模擬畫面與範例譯文產生，**並非實機遊戲截圖**。
+> 上圖為玩家實機截圖（畫面中的面板來自 0.4.9 版，之後的版本面板配置相同，右上角版本號會隨版本更新）。下面的圖由外掛自身的繪製程式在離線預覽中搭配模擬畫面與範例譯文產生，**並非實機遊戲截圖**。
 
 ## 翻譯來源
 

@@ -14,6 +14,10 @@ GtaNativeSub/updates/pending.json plus apply_update.bat; a detached waiter
 then applies the update as soon as the game process exits (or the user can run
 apply_update.bat manually after quitting the game).
 
+Network: GitHub must be reachable. By default the Windows system proxy and
+HTTPS_PROXY / HTTP_PROXY environment variables are honoured; the in-game panel
+additionally forwards config.ini's [update] proxy= value as --proxy.
+
 Commands:
   --check --root <dir> --out <file.json>
   --prepare (mod|translation) --root <dir> --out <file.json> [--game-pid N] [--no-waiter]
@@ -46,6 +50,12 @@ import zipfile
 MOD_REPO = "renyoutianming/GTAVI-NativeSubtitles"
 TRANSLATION_REPO = "liusihang/GTAVI-LocalizationPlus-Translations"
 DEFAULT_API_BASE = "https://api.github.com"
+# Must match src/version.h and NOTICE.txt (tests/test_update_checker.py checks).
+UPDATER_VERSION = "0.5.2"
+USER_AGENT = f"GtaNativeSub-Updater/{UPDATER_VERSION}"
+# Shown in the in-game panel's 48-character status line when GitHub cannot be
+# reached; the full reason goes to result["error_detail"] and updates/checker.log.
+OFFLINE_HINT = "GitHub unreachable - set [update] proxy"
 ALLOWED_HOSTS = frozenset({
     "api.github.com",
     "github.com",
@@ -56,6 +66,48 @@ HEADER = struct.Struct("<8sIIIIQ")
 MAGIC = b"NSRMAP1\0"
 CHUNK = 1024 * 256
 DOWNLOAD_TIMEOUT = 180
+
+# Explicit proxy for every request (set with set_proxy / --proxy). Empty means
+# Python's default behaviour: HTTPS_PROXY / HTTP_PROXY / ALL_PROXY environment
+# variables and the Windows system (WinINET) proxy settings.
+_PROXY = {"value": ""}
+
+
+def set_proxy(url: str) -> None:
+    value = (url or "").strip()
+    if value and not value.lower().startswith(("http://", "https://")):
+        raise ValueError(f"unsupported proxy URL (use http:// or https://): {value}")
+    _PROXY["value"] = value
+
+
+def proxy_in_use() -> str:
+    return _PROXY["value"]
+
+
+def open_request(request: urllib.request.Request, timeout: float):
+    """Opens `request` through the configured proxy (or the default opener)."""
+    proxy = _PROXY["value"]
+    if not proxy:
+        return urllib.request.urlopen(request, timeout=timeout)
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({"http": proxy, "https": proxy}))
+    return opener.open(request, timeout=timeout)
+
+
+def compact_error(exc: BaseException) -> str:
+    if isinstance(exc, urllib.error.URLError):
+        return OFFLINE_HINT
+    return str(exc)
+
+
+def join_error(current: str, label: str, exc: BaseException) -> str:
+    compact = compact_error(exc)
+    # The panel truncates the status line at 48 characters, so the offline
+    # hint is shown on its own; other errors keep their stream label.
+    text = OFFLINE_HINT if compact == OFFLINE_HINT else f"{label}: {compact}"
+    if current.startswith(OFFLINE_HINT) and text == OFFLINE_HINT:
+        return current  # both streams failed for the same network reason
+    return (current + "; " + text) if current else text
 
 
 def utc_now() -> str:
@@ -90,10 +142,10 @@ def http_get(url: str, api_base: str = DEFAULT_API_BASE, timeout: float = 15.0,
              accept: str = "application/vnd.github+json") -> bytes:
     validate_github_url(url, api_base)
     request = urllib.request.Request(url, headers={
-        "User-Agent": "GtaNativeSub-Updater/0.4.9",
+        "User-Agent": USER_AGENT,
         "Accept": accept,
     })
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with open_request(request, timeout) as response:
         return response.read()
 
 
@@ -105,11 +157,11 @@ def download_file(url: str, destination: Path, api_base: str, expected_sha256: s
     digest = hashlib.sha256()
     size = 0
     request = urllib.request.Request(url, headers={
-        "User-Agent": "GtaNativeSub-Updater/0.4.9",
+        "User-Agent": USER_AGENT,
         "Accept": "application/octet-stream",
     })
     try:
-        with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT) as response:
+        with open_request(request, timeout=DOWNLOAD_TIMEOUT) as response:
             with temporary.open("wb") as stream:
                 while True:
                     block = response.read(CHUNK)
@@ -232,6 +284,7 @@ def check_updates(root: Path, locale: str, api_base: str = DEFAULT_API_BASE) -> 
             "source_commit": "",
         },
         "error": "",
+        "error_detail": "",
     }
     try:
         release = api_json(f"/repos/{MOD_REPO}/releases/latest", api_base)
@@ -252,7 +305,8 @@ def check_updates(root: Path, locale: str, api_base: str = DEFAULT_API_BASE) -> 
         mod["asset_sha256"] = parse_digest(asset)
         mod["update_available"] = bool(remote) and version_tuple(remote) > version_tuple(local_mod)
     except (urllib.error.URLError, OSError, ValueError, KeyError) as exc:
-        result["error"] = f"mod check failed: {exc}"
+        result["error_detail"] = f"mod check failed: {exc}"
+        result["error"] = join_error("", "mod check failed", exc)
 
     try:
         release = api_json(f"/repos/{TRANSLATION_REPO}/releases/latest", api_base)
@@ -284,8 +338,9 @@ def check_updates(root: Path, locale: str, api_base: str = DEFAULT_API_BASE) -> 
             else:
                 tr["update_available"] = bool(published)
     except (urllib.error.URLError, OSError, ValueError, KeyError) as exc:
-        detail = f"translation check failed: {exc}"
-        result["error"] = (result["error"] + "; " + detail) if result["error"] else detail
+        result["error_detail"] = (result["error_detail"] + "; " if result["error_detail"] else "") \
+            + f"translation check failed: {exc}"
+        result["error"] = join_error(result["error"], "translation check failed", exc)
 
     return result
 
@@ -322,6 +377,8 @@ def spawn_waiter(root: Path, game_pid: int) -> None:
     log = updates_dir(root) / "updater.log"
     command = [str(python), "-u", "-X", "utf8", str(script), "--wait-and-apply",
                "--root", str(root), "--game-pid", str(game_pid)]
+    if _PROXY["value"]:
+        command += ["--proxy", _PROXY["value"]]
     flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
     with log.open("ab") as stream:
         subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=stream, stderr=stream,
@@ -566,10 +623,17 @@ def main() -> int:
     parser.add_argument("--locale", default="zh-Hans")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--api-base", default=DEFAULT_API_BASE)
+    parser.add_argument("--proxy", default="",
+                        help="HTTP(S) proxy for GitHub requests, e.g. http://127.0.0.1:7890")
     parser.add_argument("--game-pid", type=int, default=0)
     parser.add_argument("--no-waiter", action="store_true")
     args = parser.parse_args()
     root = args.root.resolve()
+    try:
+        set_proxy(args.proxy)
+    except ValueError as exc:
+        print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+        return 2
 
     if args.check:
         result = check_updates(root, args.locale, args.api_base)

@@ -43,10 +43,13 @@ Copy-Item -Path "$repo/installer/*.bat" -Destination "$package/installer/"
 # Translations for the setup wizard (one JSON per language, UTF-8).
 New-Item -ItemType Directory -Force -Path "$package/installer/i18n" | Out-Null
 Copy-Item -Path "$repo/installer/i18n/*.json" -Destination "$package/installer/i18n/"
-# Double-click entries at the package root: they only forward to installer\setup.ps1.
-foreach ($name in @('Install.bat', 'Uninstall.bat', ([string][char]0x5B89 + [char]0x88C5 + '.bat'), ([string][char]0x5378 + [char]0x8F7D + '.bat'))) {
+# Double-click entries at the package root: they only forward to installer\setup.ps1 / update.ps1.
+$zhInstall = [string][char]0x5B89 + [char]0x88C5
+$zhRemove = [string][char]0x5378 + [char]0x8F7D
+$zhUpdate = [string][char]0x66F4 + [char]0x65B0
+foreach ($name in @('Install.bat', 'Uninstall.bat', 'Update.bat', "$zhInstall.bat", "$zhRemove.bat", "$zhUpdate.bat")) {
     $text = Get-Content -LiteralPath "$repo/installer/$name" -Raw
-    $text = $text.Replace('%~dp0setup.ps1', '%~dp0installer\setup.ps1')
+    $text = $text.Replace('%~dp0setup.ps1', '%~dp0installer\setup.ps1').Replace('%~dp0update.ps1', '%~dp0installer\update.ps1')
     [IO.File]::WriteAllText((Join-Path $package $name), $text.Replace("`r`n", "`n").Replace("`n", "`r`n"), [Text.ASCIIEncoding]::new())
 }
 # Audio caption bridge: portable Python runtime, worker + probe modules and the packed cue data.
@@ -88,3 +91,23 @@ foreach ($relative in @('GtaNativeSub.asi', 'GtaSub.asi', 'GtaNativeSub/config.i
 [IO.File]::WriteAllLines("$package/SHA256SUMS.txt", $checksums, [Text.UTF8Encoding]::new($false))
 Compress-Archive -Path "$package/*" -DestinationPath $zip -CompressionLevel Optimal
 Write-Host "RELEASE_OK|$zip|$((Get-Item $zip).Length)"
+
+# Small "updater only" download for people who cannot reach GitHub directly:
+# the online updater plus the detection library and its translations.
+$updaterName = "GtaNativeSub-Updater-$Version"
+$updater = Join-Path "$repo/.temp/release" $updaterName
+$updaterZip = Join-Path $dist "$updaterName.zip"
+if (Test-Path -LiteralPath $updater) { throw "Updater staging already exists: $updater" }
+if (Test-Path -LiteralPath $updaterZip) { throw "Updater ZIP already exists: $updaterZip" }
+New-Item -ItemType Directory -Force -Path "$updater/installer" | Out-Null
+Copy-Item -LiteralPath "$package/Update.bat", "$package/$zhUpdate.bat" -Destination "$updater/"
+foreach ($name in @('update.ps1', 'ui.ps1', 'discover.ps1')) { Copy-Item -LiteralPath "$package/installer/$name" -Destination "$updater/installer/" }
+Copy-Item -LiteralPath "$package/installer/i18n" -Destination "$updater/installer/i18n" -Recurse
+# README.txt is assembled from two UTF-8 files so this script stays ASCII-only.
+$readme = @(Get-Content -LiteralPath "$repo/installer/UPDATER-README.en.txt" -Encoding UTF8 -Raw) + @(
+    '', '- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -', '') +
+    @(Get-Content -LiteralPath "$repo/installer/UPDATER-README.zh-Hans.txt" -Encoding UTF8 -Raw)
+$readmeText = ($readme -join "`r`n").Replace('VERSION', $Version)
+[IO.File]::WriteAllText("$updater/README.txt", $readmeText, [Text.UTF8Encoding]::new($true))
+Compress-Archive -Path "$updater/*" -DestinationPath $updaterZip -CompressionLevel Optimal
+Write-Host "UPDATER_OK|$updaterZip|$((Get-Item $updaterZip).Length)"

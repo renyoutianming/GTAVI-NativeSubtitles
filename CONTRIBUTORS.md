@@ -8,7 +8,7 @@ This file lists the people and projects that contributed to GtaNativeSub. Licens
 
 | 角色 / Role | 名称 / Name | 贡献 / Contributions |
 | --- | --- | --- |
-| 作者、维护者 / Author & maintainer | **任由天明** ([@renyoutianming](https://github.com/renyoutianming)) | 项目发起与维护；插件源码（字幕替换 hook、音频字幕桥、设置面板与低层键盘钩子）；构建、安装、卸载、重装、打包脚本；单元与集成测试；文档与发布。 |
+| 作者、维护者 / Author & maintainer | **任由天明** ([@renyoutianming](https://github.com/renyoutianming)) | 项目发起与维护；插件源码（字幕替换 hook、音频字幕桥、设置面板与低层键盘钩子）；构建、安装、卸载、重装、在线更新、打包脚本；单元与集成测试；文档与发布。 |
 | AI 编程助手 / AI coding assistant | **WorkBuddy**（TeleAgent） | 结对实现与审查：0.4.x 面板与分类样式、键盘输入状态机与钩子修复、集成测试、打包部署与多语言文档。 |
 
 ## 译文与社区 / Translations & community
@@ -17,7 +17,7 @@ This file lists the people and projects that contributed to GtaNativeSub. Licens
 | --- | --- | --- |
 | 简体中文译文数据（`data/zh-Hans.nsr`，1,266,671 条）与术语/校对 | **LocalizationPlus 译文贡献者** — 上游仓库 [liusihang/Veyra-LocalizationPlus](https://github.com/liusihang/Veyra-LocalizationPlus)、[liusihang/GTAVI-LocalizationPlus-Translations](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations)，提交 `f2023929` | CC BY-SA 4.0（见 [`LICENSE-TRANSLATIONS.md`](LICENSE-TRANSLATIONS.md)） |
 | 音频字幕包的 cue 数据（`worker_assets/`） | 由上述译文来源派生 | 同上；游戏原始文本不在此许可范围内 |
-| 面板界面 12 种语言文案 | 本项目自有代码，WorkBuddy 协助翻译与校验 | GPL-3.0-only |
+| 面板界面、安装向导与更新程序的 12 种语言文案 | 本项目自有代码，WorkBuddy 协助翻译与校验 | GPL-3.0-only |
 
 ## 上游项目与第三方库 / Upstream projects & third-party libraries
 

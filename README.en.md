@@ -2,7 +2,7 @@
 
 [**简体中文**](README.md) · **English** · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md)
 
-> Current version **v0.4.9** · [Download the release ZIP](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) · [GTA6-Mods page](https://gta6-mods.fr/zh/gtavi-nativesubtitles/)
+> Current version **v0.5.2** · [Download the release ZIP](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) · [GTA6-Mods page](https://gta6-mods.fr/zh/gtavi-nativesubtitles/)
 
 A Simplified Chinese localisation mod for the **unofficial PC port of GTA VI**. It replaces the game's native dialogue subtitles with translated text and adds captions for audio that has no dialogue subtitles at all — radio hosts, song lyrics, nearby pedestrians and police dispatch.
 
@@ -14,7 +14,7 @@ A Simplified Chinese localisation mod for the **unofficial PC port of GTA VI**. 
 | **Audio captions** | Radio hosts, lyrics, pedestrian chatter and police dispatch appear in the same native-dialogue style. Radio lines carry the station name (e.g. `Afrobank FM: …`); police lines carry `Dispatcher` / `Air Dispatch` / `Officer` (Chinese labels from the translation library); lyrics and pedestrians have no prefix. |
 | **Per-category control** | Six categories matching the translation library — Radio & podcasts, Music & lyrics, NPC dialogue, Police radio, Mile Zero (base & military radio), Police report supplement — each with its own **show/hide switch, placement, font scale (60–180%) and speaker / text / outline colours**. Placement options are bottom (native position), top, or a narrow column on the left/right edge that keeps the centre of the screen clear; the bounds of all four zones are adjustable too. |
 | **In-game settings panel** | Press **F8** (rebindable) or use the pause-menu entry. Five tabs: General → Categories → Placement → Panel → Updates. Every change applies immediately and is saved to `config.ini` — no restart. The panel supports **12 interface languages**, and the panel language is independent of the translation library in use. |
-| **Update checker** | The Updates tab checks the mod and the translation library **manually**; you choose Yes or No for each. Downloads are verified with SHA256 and installed after you exit the game, with old files backed up and your `config.ini` preserved. |
+| **Update checker** | The Updates tab checks the mod and the translation library **manually**; you choose Yes or No for each. Downloads are verified with SHA256 and installed after you exit the game, with old files backed up and your `config.ini` preserved. If GitHub cannot be reached directly, a proxy can be used, and the standalone `Update.bat` updates the mod as well (see below). |
 
 **Know the limits before installing**
 
@@ -25,14 +25,14 @@ A Simplified Chinese localisation mod for the **unofficial PC port of GTA VI**. 
 ## Before you install
 
 1. **Windows 10/11 x64** with a working **unofficial PC port of GTA VI**. This release targets Scarlett (`game\game_scarlett_master.exe`, PE timestamp `0x6AF783D4`).
-2. A **VISE-compatible loader** ([VISE setup](https://gta6-mods.fr/zh/vise-vi-script-extender/)): Vodka-style runners load ASI plugins from `plugins\`, while ViceHook / LARP use `mods\`. The mod is an ASI plugin and needs one of these loaders.
+2. An **ASI loader** (the mod is an ASI plugin and needs one; the setup wizard detects it automatically): VISE ([VISE setup](https://gta6-mods.fr/zh/vise-vi-script-extender/), `plugins\` of Vodka-style runners), ViceHook / LARP / AudacityHook (`mods\`), ScriptHook VI (`mods\GtaNativeSub\`), or any plain ASI proxy loader. Full list in [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md).
 3. **Chinese glyphs in the game fonts** — without them translated lines appear as empty boxes.
 4. **Close the game and launcher first**, and leave ~600 MB free (the ZIP is ~240 MB).
 5. Audio captions require the bundled `GtaSub.asi` audio probe and the bundled portable Python runtime. Without them, native dialogue replacement still works.
 
 ## Installation
 
-1. Download `GtaNativeSub-0.5.1-scarlett-6AF783D4.zip` from [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) and extract it (SHA256: `936eb4d7f159d29070c607f65436302395cf982354219aa1a8eb9d47511caa54`).
+1. Download `GtaNativeSub-0.5.2-scarlett-6AF783D4.zip` from [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) and extract it (SHA256: `44f8563b1200cdecfc440f6422c934e30deed7dabffc839b1a391e3b5a4dea4e`).
 2. **Double-click `Install.bat`** in the extracted folder. The setup wizard speaks your Windows language (Simplified / Traditional Chinese, English, Japanese, Korean, Russian, Spanish, Portuguese, French, German, Italian, Polish) and looks for:
 
    - **The game folder**: running processes, Windows recent-program lists, launcher configuration files (for example VODKA's `launcher-config.json`), shortcuts, Steam / Epic / Rockstar libraries, common folder names and a time-limited disk search;
@@ -82,6 +82,16 @@ Full launcher matrix, environment variables and conflict notes: [`docs/COMPATIBI
 
 Updates and uninstalls first create a SHA-256-verified backup and then move only this mod's files to the Recycle Bin; an update keeps your `config.ini` settings and adds new options with their defaults. Files in the folder that do not belong to this mod (for example a separately installed `GtaSub\`) are asked about first, so other mods are never touched.
 
+**Online update (recommended)**: double-click `Update.bat` (or the file named with the Chinese word for "update") in the package folder; after installing, `GtaNativeSub\update.bat` inside the mod folder works too. It asks GitHub for the latest release, compares it with the installed version, downloads the release ZIP (about 240 MB), verifies it against the SHA-256 digest GitHub publishes and then starts the setup wizard of the new package. Common switches:
+```bat
+Update.bat                      :: download the new version and start the setup wizard
+Update.bat -Check               :: only show whether a newer version exists
+Update.bat -Proxy http://127.0.0.1:7890   :: use a proxy when GitHub is blocked
+Update.bat -DownloadOnly        :: download now; after closing the game run Update.bat -Apply
+```
+
+Without `-Proxy` the `HTTPS_PROXY` / `HTTP_PROXY` environment variables and the Windows system proxy are used automatically. To download just this small updater instead of the whole package, take `GtaNativeSub-Updater-<version>.zip` from the [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) page. The in-game Updates tab supports a proxy as well: edit `<loader folder>\GtaNativeSub\config.ini` and set `proxy=` in the `[update]` section at the end (for example `http://127.0.0.1:7890`); no restart is needed.
+
 ## Using the panel in game
 
 **F8** toggles the panel. `Tab` / `Shift+Tab` switch tabs, `↑` `↓` select a row, `←` `→` change a value (hold to repeat, release stops immediately), `Enter` confirms or opens a detail page, `Esc` goes back or closes the panel.
@@ -99,11 +109,15 @@ While the panel is open it only consumes the keys it uses (arrows, Enter, Esc, B
 
 | Audio captions (simulated frame) | Settings panel · Categories tab |
 | --- | --- |
+| In-game screenshot: Chinese dialogue subtitle and the F8 settings panel |
+| --- |
+| <img src="docs/images/ingame-panel-zh-Hans.jpg" width="640" alt="In-game screenshot: Chinese dialogue subtitles and the GtaNativeSub settings panel over the GTA VI game image"> |
+
 | <img src="docs/images/demo-overlay-captions.png" width="440" alt="Audio captions: radio at top, police radio on both sides, native dialogue at bottom"> | <img src="docs/images/panel-categories.png" width="440" alt="Settings panel, Categories tab"> |
 | **Category style page**: switch, position, size and three colours | **Updates tab**: manual check for mod and translation updates |
 | <img src="docs/images/panel-style.png" width="440" alt="Category style page"> | <img src="docs/images/panel-update.png" width="440" alt="Updates tab"> |
 
-> These are **demo images generated by the plugin's own rendering code** with a simulated game frame and sample translations — not in-game screenshots.
+> The picture above is a real screenshot taken in the game (the panel shown is from version 0.4.9; later versions use the same layout and the version badge in the top-right corner follows the installed version). The images below are **generated by the plugin's own rendering code** with a simulated game frame and sample translations — they are not in-game screenshots.
 
 ## Translation source
 

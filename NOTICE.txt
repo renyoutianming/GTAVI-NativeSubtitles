@@ -1,4 +1,4 @@
-GtaNativeSub 0.5.1
+GtaNativeSub 0.5.2
 Modified integration created 2026-12-28.
 
 Code license: GNU GPL v3.0-only; see LICENSE.
@@ -92,17 +92,43 @@ Settings UI and installer
   pack.<locale>.zip (CC BY-SA 4.0, LocalizationPlus translation contributors);
   for zh-Hans the audio caption pack is rebuilt too. Network failures are
   shown in the panel status row and leave the installed files untouched.
+- Proxy for update checks (0.5.2): when GitHub cannot be reached directly,
+  set proxy=http://127.0.0.1:7890 (or your proxy address) in the [update]
+  section of config.ini. The in-game Updates tab forwards it to every GitHub
+  request; when it is empty the Windows system proxy and the HTTPS_PROXY /
+  HTTP_PROXY environment variables apply. Nothing else in the game uses it.
+- The standalone updater (0.5.2): Update.bat (and the file named with the
+  Chinese word for "update") in the package folder, GtaNativeSub\update.bat
+  inside an installed mod folder, or the small GtaNativeSub-Updater-<version>.zip
+  from the release page, asks GitHub for the latest release, compares it with
+  the installed version, downloads the release ZIP, verifies its SHA-256
+  against the digest GitHub publishes and starts the setup wizard of the new
+  package. Run "Update.bat -Proxy http://127.0.0.1:7890" when GitHub is
+  blocked; -Check, -DownloadOnly, -Apply and -All are documented in
+  docs\MANUAL.zh-Hans.md.
 - Audio captions are prefixed with the speaker like native dialogue lines
   ("Speaker: text"): radio host lines use the current station name from
   radio_stations.json (fallback "电台"), police-radio lines use the dispatch
   role (调度员 dispatcher / 空中调度 air dispatch / 警员 officer, fallback
   警察). Song lyrics and pedestrian chatter have no speaker prefix.
-- installer\install.ps1 verifies the exact game PE timestamp and installs into
-  the loader folder (-LoaderDirectory, default plugins; pass mods for a
-  ViceHook/LARP mods loader). Existing installs are never overwritten.
-- installer\uninstall.ps1 previews by default. With -Execute it verifies a full
-  backup and then moves only GtaNativeSub targets to the Recycle Bin.
-- installer\reinstall.ps1 performs the verified backup, cleanup and reinstall.
+- Setup wizard (installer\setup.ps1, started by Install.bat or the file named
+  with the Chinese word for "install"): a 12-language console wizard that
+  looks for the game folder, the loader folders (VISE plugins, ViceHook /
+  LARP / AudacityHook mods, ScriptHook VI mods\GtaNativeSub, proxy DLL) and
+  existing installs, shows what it found and writes only after confirmation.
+  It checks the package, the game build (PE timestamp or subtitle_add
+  signature), free space, write access and that the game is closed, verifies
+  every copied file with SHA-256 and records them in GtaNativeSub\install.json
+  (schema 2). Updates from 0.4.x to 0.5.x are recognised with or without an
+  install record.
+- installer\install.ps1, reinstall.ps1 and uninstall.ps1 are command-line
+  wrappers around setup.ps1 (reinstall and uninstall preview by default and
+  act with -Execute). Updates and uninstalls first create a SHA-256-verified
+  backup under <loader>\.disabled, then move only GtaNativeSub files to the
+  Recycle Bin; updates keep the player's config.ini values and append new
+  options with their defaults, and restore the previous version if the new
+  package fails to install. An uninstaller (GtaNativeSub\uninstall.bat) and
+  the updater (GtaNativeSub\update.bat) are installed with the mod.
   The scripts do not modify the game executable or remove other mods.
 - Dialogue subtitle font scale and screen position are not changed: static
   analysis found generic GFx primitives but no proven subtitle-specific
