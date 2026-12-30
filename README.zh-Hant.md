@@ -32,7 +32,7 @@
 
 ## 安裝步驟
 
-1. 到 [GitHub Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) 下載 `GtaNativeSub-0.5.0-scarlett-6AF783D4.zip` 並解壓（SHA256：`f6f1244e00a7c77b865b12c299a4697a8cf8450a796e0b729202c0c72dfc7ef4`）。
+1. 到 [GitHub Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) 下載 `GtaNativeSub-0.5.0-scarlett-6AF783D4.zip` 並解壓（SHA256：`5e97c97085b10300ba3f2da85cdb8c01a9e75db542291e014175a99468ed745e`）。
 2. 在解壓資料夾按住 Shift + 右鍵 →「在此處開啟 PowerShell 視窗」，先跑**預演**。安裝程式會自動偵測啟動器、載入器目錄與遊戲執行檔（涵蓋 VODKA、LarpCity、VIctory、AmericasLauncher、ScriptHook VI、VISE、ViceHook、AudacityHook 與一般代理 ASI 載入器），驗證版本與檔案完整性，並列出將寫入的路徑，不會複製任何檔案：
 
 ```powershell

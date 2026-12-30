@@ -32,7 +32,7 @@ A Simplified Chinese localisation mod for the **unofficial PC port of GTA VI**. 
 
 ## Installation
 
-1. Download `GtaNativeSub-0.5.0-scarlett-6AF783D4.zip` from [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) and extract it (SHA256: `f6f1244e00a7c77b865b12c299a4697a8cf8450a796e0b729202c0c72dfc7ef4`).
+1. Download `GtaNativeSub-0.5.0-scarlett-6AF783D4.zip` from [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) and extract it (SHA256: `5e97c97085b10300ba3f2da85cdb8c01a9e75db542291e014175a99468ed745e`).
 2. Open PowerShell in the extracted folder (Shift + Right Click → *Open in PowerShell*) and run a **dry run** first. The installer auto-detects your launcher, loader directory and game image (VODKA, LarpCity, VIctory, AmericasLauncher, ScriptHook VI, VISE, ViceHook, AudacityHook and plain ASI proxy loaders), checks build and package integrity, and prints the paths that would be written without copying anything:
 
 ```powershell

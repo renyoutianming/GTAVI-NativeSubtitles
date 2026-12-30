@@ -123,7 +123,33 @@ function Find-NsrGameExe([string]$GamePath, [string]$RunnerPath, [object]$Profil
         }
     }
     $envGame = $env:GTA6_GAME_PATH
-    if ($envGame) { Add-Candidate (Join-Path $envGame 'game/game_scarlett_master.exe') }
+    if ($envGame) {
+        Add-Candidate (Join-Path $envGame 'game/game_scarlett_master.exe')
+        Add-Candidate (Join-Path $envGame 'game_scarlett_master.exe')
+    }
+    # A previous install records the game directory in install.json.
+    foreach ($loader in @('plugins', 'mods')) {
+        $manifestPath = Join-Path $RunnerPath "$loader/GtaNativeSub/install.json"
+        if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+            try {
+                $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+                if ($manifest.game_path) {
+                    Add-Candidate (Join-Path $manifest.game_path 'game/game_scarlett_master.exe')
+                    Add-Candidate (Join-Path $manifest.game_path 'game_scarlett_master.exe')
+                }
+            } catch {}
+        }
+    }
+    # Many launchers keep the game data in a separate folder on another drive.
+    $drives = @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue |
+        Where-Object { $_.Root -match '^[A-Z]:\\$' } | ForEach-Object { $_.Root })
+    $commonFolders = @('Games/Grand Theft Auto VI', 'Grand Theft Auto VI', 'GTA VI', 'GTA6',
+                       'Games/GTA VI', 'Games/GTA6')
+    foreach ($drive in $drives) {
+        foreach ($folder in $commonFolders) {
+            Add-Candidate (Join-Path $drive "$folder/game/game_scarlett_master.exe")
+        }
+    }
     foreach ($base in @($RunnerPath, (Split-Path -Parent $RunnerPath), (Split-Path -Parent (Split-Path -Parent $RunnerPath)))) {
         if (-not $base -or -not (Test-Path -LiteralPath $base -PathType Container)) { continue }
         foreach ($relative in @('game/game_scarlett_master.exe', 'game_scarlett_master.exe',
@@ -184,7 +210,9 @@ function Test-NsrGameRunning([string]$RunnerPath, [string]$GameExe) {
     $procs = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
         Where-Object {
             $path = $_.ExecutablePath
-            if ($_.Name -ieq 'game_scarlett_master.exe') { return $true }
+            $name = $_.Name
+            if ($name -ieq 'game_scarlett_master.exe') { return $true }
+            if ($name -match 'launcher') { return $false }
             if ($exe -and $path -and $path -ieq $exe) { return $true }
             if ($root -and $path -and $path.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { return $true }
             return $false

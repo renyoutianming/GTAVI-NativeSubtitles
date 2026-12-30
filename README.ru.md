@@ -32,7 +32,7 @@
 
 ## Порядок установки
 
-1. Скачайте `GtaNativeSub-0.5.0-scarlett-6AF783D4.zip` на странице [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) и распакуйте (SHA256: `f6f1244e00a7c77b865b12c299a4697a8cf8450a796e0b729202c0c72dfc7ef4`).
+1. Скачайте `GtaNativeSub-0.5.0-scarlett-6AF783D4.zip` на странице [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) и распакуйте (SHA256: `5e97c97085b10300ba3f2da85cdb8c01a9e75db542291e014175a99468ed745e`).
 2. В распакованной папке откройте PowerShell (Shift + ПКМ → «Открыть окно PowerShell здесь») и сначала запустите **предпросмотр**. Установщик автоматически найдёт лаунчер, папку загрузчика и исполняемый файл игры (VODKA, LarpCity, VIctory, AmericasLauncher, ScriptHook VI, VISE, ViceHook, AudacityHook и обычные ASI-прокси), проверит сборку и целостность пакета, затем покажет пути без копирования файлов:
 
 ```powershell
