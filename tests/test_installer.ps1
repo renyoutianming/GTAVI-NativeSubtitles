@@ -31,10 +31,21 @@ $stream = [IO.File]::OpenRead("$game/game/game_scarlett_master.exe")
 $reader = [IO.BinaryReader]::new($stream)
 $stream.Position = 0x3C; $pe = $reader.ReadUInt32()
 $stream.Position = $pe + 8; $timestamp = $reader.ReadUInt32()
+$stream.Position = $pe + 20; $optSize = $reader.ReadUInt16()
+$stream.Position = $pe + 24 + $optSize + 8   # skip section Name[8]
+$null = $reader.ReadUInt32()        # VirtualSize
+$sectionVa = $reader.ReadUInt32()
+$rawSize = $reader.ReadUInt32()
+$rawPtr = $reader.ReadUInt32()
+$stream.Position = $rawPtr
+$sigBytes = ($reader.ReadBytes(16) | ForEach-Object { $_.ToString('x2') }) -join ' '
 $reader.Dispose(); $stream.Dispose()
 $profile = Get-Content "$repo/profiles/game_scarlett_master_6AF783D4.ini" -Raw
-$profile = $profile -replace 'coff_timestamp=0x[0-9A-Fa-f]+', ('coff_timestamp=0x{0:X8}' -f $timestamp)
+$profile = $profile -replace '(?m)^coff_timestamp=0x[0-9A-Fa-f]+', ('coff_timestamp=0x{0:X8}' -f $timestamp)
+$profile = $profile -replace '(?m)^rva=0x[0-9A-Fa-f]+', ('rva=0x{0:X8}' -f $sectionVa)
+$profile = $profile -replace '(?m)^expected=[0-9A-Fa-f ]+', ("expected=$sigBytes")
 Set-Content -LiteralPath "$package/GtaNativeSub/profiles/game_scarlett_master_6AF783D4.ini" -Value $profile -Encoding UTF8
+Copy-Item "$repo/profiles/scarlett_signature.ini" "$package/GtaNativeSub/profiles/"
 
 Set-Content -LiteralPath "$runner/plugins/GtaNativeSub.asi" -Value 'old-asi' -Encoding UTF8
 New-Item -ItemType Directory -Force -Path "$runner/plugins/GtaNativeSub", "$runner/GtaSub" | Out-Null
@@ -92,7 +103,7 @@ if (-not (Test-Path "$modsRunner/mods/GtaNativeSub/worker_assets/gtasub_subs.pac
 }
 if (Test-Path "$modsRunner/plugins/GtaNativeSub.asi") { throw 'Mods install leaked into plugins' }
 $manifest = Get-Content "$modsRunner/mods/GtaNativeSub/install.json" -Raw | ConvertFrom-Json
-if ($manifest.loader -notmatch 'ViceHook' -or $manifest.version -ne '0.4.9') {
+if ($manifest.loader -notmatch 'ViceHook' -or $manifest.version -ne '0.5.0') {
     throw "Mods install manifest is wrong: $($manifest.loader) / $($manifest.version)"
 }
 & "$package/installer/uninstall.ps1" -RunnerPath $modsRunner -LoaderDirectory 'mods' -Execute
@@ -100,4 +111,26 @@ if ((Test-Path "$modsRunner/mods/GtaNativeSub.asi") -or (Test-Path "$modsRunner/
     (Test-Path "$modsRunner/mods/GtaSub.asi")) {
     throw 'Mods uninstall left targets behind'
 }
+
+# Auto-discovery: only -SearchRoot is supplied; runner, game image and VISE
+# plugins directory must all be resolved from the fixture layout.
+& "$package/installer/install.ps1" -SearchRoot $runner -DryRun
+& "$package/installer/install.ps1" -SearchRoot $runner
+if (-not (Test-Path "$runner/plugins/GtaNativeSub.asi")) { throw 'Auto install did not write the ASI' }
+$autoManifest = Get-Content "$runner/plugins/GtaNativeSub/install.json" -Raw | ConvertFrom-Json
+if (-not $autoManifest.auto_detected -or $autoManifest.loader -notmatch 'VISE') {
+    throw "Auto install manifest is wrong: auto=$($autoManifest.auto_detected) loader=$($autoManifest.loader)"
+}
+& "$package/installer/uninstall.ps1" -RunnerPath $runner -Execute
+if (Test-Path "$runner/plugins/GtaNativeSub.asi") { throw 'Auto install uninstall left targets behind' }
+
+# Signature-only game image: timestamp differs from profile but the
+# subtitle_add prologue is present, so discovery must still accept it.
+$sigGame = "$fixture/sig-game"
+New-Item -ItemType Directory -Force -Path "$sigGame/game" | Out-Null
+Copy-Item "$game/game/game_scarlett_master.exe" "$sigGame/game/game_scarlett_master.exe"
+$bytes = [IO.File]::ReadAllBytes("$sigGame/game/game_scarlett_master.exe")
+$bytes[$pe + 8] = $bytes[$pe + 8] -bxor 0x01
+[IO.File]::WriteAllBytes("$sigGame/game/game_scarlett_master.exe", $bytes)
+& "$package/installer/install.ps1" -RunnerPath $runner -GamePath $sigGame -DryRun
 Write-Host 'INSTALLER_FIXTURE_TEST_OK'

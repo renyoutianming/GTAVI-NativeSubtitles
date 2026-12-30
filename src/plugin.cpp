@@ -1,10 +1,11 @@
-// GtaNativeSub: native subtitle text replacement for ViceHook/VISE.
-// New integration, 2026-12-28. The public VISE ABI follows GtaSub-Native's
-// dual-loader approach; the subtitle text hook and NSR map are new code.
+// GtaNativeSub: native subtitle text replacement across GTA VI PC runtimes.
+// Supports VISE (ABI 1.x), ViceHook-compatible hooks (ViceHook / AudacityHook /
+// ScriptHookVI), and a hostless MinHook fallback for plain ASI proxy loaders.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
 #include <intrin.h>
+#include <tlhelp32.h>
 
 #include <algorithm>
 #include <array>
@@ -44,9 +45,12 @@ CRITICAL_SECTION g_menu_lock;
 std::atomic<bool> g_live_ready{false};
 vise_handle_t g_hook_handle{};
 bool g_vise_mode = false;
+std::string g_host_name = "Standalone/MinHook";
+std::atomic<bool> g_host_registered{false};
 volatile LONG g_script_started = 0;
 void (*g_script_wait)(DWORD) = nullptr;
 void* (*g_get_game_base)() = nullptr;
+const char* LoaderName() { return g_vise_mode ? "VISE" : g_host_name.c_str(); }
 
 nsr::Settings g_settings;
 nsr::Live g_live;
@@ -112,6 +116,119 @@ void Log(const char* format, ...) {
 }
 
 std::filesystem::path Root() { return std::filesystem::path(g_root_path); }
+
+bool IsWritableLogPath(const std::filesystem::path& path) {
+    FILE* file = nullptr;
+    if (_wfopen_s(&file, path.c_str(), L"ab") != 0 || !file) return false;
+    std::fclose(file);
+    return true;
+}
+
+// The ASI may live in plugins\, mods\, mods\<ModName>\ or a launcher-managed
+// directory. Locate the payload folder instead of assuming it sits beside the
+// ASI, so one package works across launchers that reorganise mod folders.
+void ResolveRuntimePaths(const std::filesystem::path& asi_dir) {
+    std::vector<std::filesystem::path> roots;
+    const std::wstring env_root = []() {
+        wchar_t buffer[MAX_PATH]{};
+        const DWORD size = GetEnvironmentVariableW(L"GtaNativeSubRoot", buffer, MAX_PATH);
+        return size && size < MAX_PATH ? std::wstring(buffer) : std::wstring();
+    }();
+    if (!env_root.empty()) roots.emplace_back(env_root);
+    roots.push_back(asi_dir / L"GtaNativeSub");
+    roots.push_back(asi_dir.parent_path() / L"GtaNativeSub");
+    roots.push_back(asi_dir.parent_path().parent_path() / L"GtaNativeSub");
+    const auto local = []() {
+        wchar_t buffer[MAX_PATH]{};
+        return GetEnvironmentVariableW(L"LOCALAPPDATA", buffer, MAX_PATH)
+                   ? std::filesystem::path(buffer) / L"GtaNativeSub"
+                   : std::filesystem::path();
+    }();
+    if (!local.empty()) roots.push_back(local);
+    const auto program_data = []() {
+        wchar_t buffer[MAX_PATH]{};
+        return GetEnvironmentVariableW(L"PROGRAMDATA", buffer, MAX_PATH)
+                   ? std::filesystem::path(buffer) / L"GtaNativeSub"
+                   : std::filesystem::path();
+    }();
+    if (!program_data.empty()) roots.push_back(program_data);
+
+    std::error_code ec;
+    std::filesystem::path chosen;
+    for (const auto& candidate : roots) {
+        if (std::filesystem::is_regular_file(candidate / L"config.ini", ec) &&
+            std::filesystem::is_directory(candidate / L"profiles", ec)) {
+            chosen = candidate;
+            break;
+        }
+    }
+    if (!chosen.empty()) wcsncpy_s(g_root_path, chosen.c_str(), _TRUNCATE);
+
+    std::vector<std::filesystem::path> logs = {
+        asi_dir / L"GtaNativeSub.log",
+        (chosen.empty() ? asi_dir : chosen.parent_path()) / L"GtaNativeSub.log",
+        std::filesystem::temp_directory_path(ec) / L"GtaNativeSub.log",
+    };
+    for (const auto& candidate : logs) {
+        if (candidate.empty() || candidate == std::filesystem::path(L"GtaNativeSub.log")) continue;
+        if (IsWritableLogPath(candidate)) {
+            wcsncpy_s(g_log_path, candidate.c_str(), _TRUNCATE);
+            break;
+        }
+    }
+}
+
+struct HostExports {
+    void (*script_register)(HMODULE, void (*)()) = nullptr;
+    void (*script_wait)(DWORD) = nullptr;
+    void* (*get_game_base)() = nullptr;
+    std::string name;
+};
+
+// All GTA V-style script hooks (ViceHook, AudacityHook, ScriptHookVI, ...) share
+// the same three exports. Probe known names first, then any loaded module so a
+// renamed hook DLL still works.
+HostExports FindHostExports() {
+    static const wchar_t* kKnownHosts[] = {
+        L"ViceHook.dll", L"AudacityHook.dll", L"ScriptHookVI.dll",
+        L"shvi_core.dll", L"ScriptHookV.dll"};
+    const auto probe = [](HMODULE module, std::string name) -> HostExports {
+        if (!module) return {};
+        auto reg = reinterpret_cast<void (*)(HMODULE, void (*)())>(
+            GetProcAddress(module, "scriptRegister"));
+        auto wait = reinterpret_cast<void (*)(DWORD)>(
+            GetProcAddress(module, "scriptWait"));
+        auto base = reinterpret_cast<void* (*)()>(
+            GetProcAddress(module, "getGameBase"));
+        if (!reg || !wait || !base) return {};
+        return HostExports{reg, wait, base, std::move(name)};
+    };
+    for (const wchar_t* dll : kKnownHosts) {
+        HMODULE module = GetModuleHandleW(dll);
+        if (!module) continue;
+        std::string name = nsr::WideToUtf8(dll);
+        const auto dot = name.rfind(".dll");
+        if (dot != std::string::npos) name.erase(dot);
+        HostExports found = probe(module, name);
+        if (found.script_register) return found;
+    }
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
+    if (snapshot != INVALID_HANDLE_VALUE) {
+        MODULEENTRY32W entry{};
+        entry.dwSize = sizeof(entry);
+        if (Module32FirstW(snapshot, &entry)) {
+            do {
+                HostExports found = probe(entry.hModule, nsr::WideToUtf8(entry.szModule));
+                if (found.script_register) {
+                    CloseHandle(snapshot);
+                    return found;
+                }
+            } while (Module32NextW(snapshot, &entry));
+        }
+        CloseHandle(snapshot);
+    }
+    return {};
+}
 
 std::string LowerString(std::string value) {
     std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) {
@@ -219,6 +336,45 @@ bool ReadPeIdentity(uintptr_t base, uint32_t* timestamp, uint32_t* size) {
     return *timestamp != 0 && *size != 0;
 }
 
+// Verified 16-byte prologue of subtitle_add in the Scarlett game image. The
+// profile's expected= bytes are still checked against the live image before
+// hooking; this signature is only used to identify which loaded module is the
+// game image when no host supplies getGameBase / target_image.
+const std::vector<uint8_t> kStandaloneGameSignature = {
+    0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83,
+    0xEC, 0x20, 0x4D, 0x89, 0xC6, 0x89, 0xD5, 0x48};
+
+TargetImage FindStandaloneGameImage() {
+    const auto matches = [](uintptr_t base, uint32_t size) {
+        uint64_t rva = 0;
+        return base && size && size >= 32u * 1024u * 1024u &&
+               nsr::LocateSignature(base, size, kStandaloneGameSignature, &rva);
+    };
+    const uintptr_t main_base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    uint32_t main_ts = 0, main_size = 0;
+    if (ReadPeIdentity(main_base, &main_ts, &main_size) && matches(main_base, main_size)) {
+        return TargetImage{main_base, main_ts, main_size, "<standalone>"};
+    }
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
+    if (snapshot != INVALID_HANDLE_VALUE) {
+        MODULEENTRY32W entry{};
+        entry.dwSize = sizeof(entry);
+        if (Module32FirstW(snapshot, &entry)) {
+            do {
+                const uintptr_t base = reinterpret_cast<uintptr_t>(entry.modBaseAddr);
+                if (base == main_base) continue;
+                uint32_t ts = 0, size = 0;
+                if (ReadPeIdentity(base, &ts, &size) && matches(base, size)) {
+                    CloseHandle(snapshot);
+                    return TargetImage{base, ts, size, "<standalone>"};
+                }
+            } while (Module32NextW(snapshot, &entry));
+        }
+        CloseHandle(snapshot);
+    }
+    return {};
+}
+
 TargetImage GetTargetImage() {
     TargetImage target;
     if (g_vise_mode) {
@@ -234,6 +390,7 @@ TargetImage GetTargetImage() {
     } else {
         target.base = g_get_game_base ? reinterpret_cast<uintptr_t>(g_get_game_base()) : 0;
     }
+    if (!target.base && !g_vise_mode) target = FindStandaloneGameImage();
     uint32_t pe_timestamp = 0, pe_size = 0;
     if (ReadPeIdentity(target.base, &pe_timestamp, &pe_size)) {
         if (target.timestamp && target.timestamp != pe_timestamp) {
@@ -493,13 +650,13 @@ DWORD WINAPI InitializationWorker(LPVOID parameter) {
     g_image_size = target.size;
     nsr::overlay::SetLog(&Log);
     nsr::overlay::SetLive(&g_live);
-    Log("GtaNativeSub 0.4.9 loader=%s base=%p image_size=%u timestamp=%08x build=%s",
-        g_vise_mode ? "VISE" : "ViceHook", reinterpret_cast<void*>(target.base), target.size,
+    Log("GtaNativeSub 0.5.0 loader=%s base=%p image_size=%u timestamp=%08x build=%s",
+        LoaderName(), reinterpret_cast<void*>(target.base), target.size,
         target.timestamp, target.build.empty() ? "<unknown>" : target.build.c_str());
 
     char build_buffer[192]{};
     std::snprintf(build_buffer, sizeof(build_buffer), "loader %s    build %s    timestamp %08x",
-                  g_vise_mode ? "VISE" : "ViceHook",
+                  LoaderName(),
                   target.build.empty() ? "<unknown>" : target.build.c_str(), target.timestamp);
     const std::string build_line = build_buffer;
     const auto status = [&build_line](const std::string& state) {
@@ -531,7 +688,7 @@ DWORD WINAPI InitializationWorker(LPVOID parameter) {
         Log("disabled in config.ini; the hook stays installed in pass-through mode");
 
     if (!nsr::SelectProfile(Root(), target.build, target.timestamp, target.size,
-                            g_settings.allow_any_caller, &g_profile, &error)) {
+                            g_settings.allow_any_caller, &g_profile, &error, target.base)) {
         status("no profile for this build: " + error);
         return 0;
     }
@@ -783,6 +940,19 @@ void VISE_CALL ViseScriptEntry(void*) {
     if (InterlockedCompareExchange(&g_script_started, 1, 0) == 0) ScriptMain();
 }
 
+// With a plain proxy-DLL ASI loader (xinput1_4.dll / dinput8.dll / winmm.dll /
+// dxgi.dll) or manual injection, no scriptRegister exists. Wait briefly for a
+// host to appear; otherwise drive ScriptMain on our own thread and let
+// InstallHook() attach MinHook directly.
+DWORD WINAPI StandaloneCompatWorker(LPVOID) {
+    Sleep(2500);
+    if (g_host_registered.load(std::memory_order_acquire)) return 0;
+    if (InterlockedCompareExchange(&g_script_started, 1, 0) != 0) return 0;
+    Log("no script host detected; starting standalone MinHook compatibility mode");
+    ScriptMain();
+    return 0;
+}
+
 }  // namespace
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
@@ -794,34 +964,30 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     wchar_t module_path[MAX_PATH]{};
     const DWORD length = GetModuleFileNameW(module, module_path, MAX_PATH);
     if (length && length < MAX_PATH) {
-        std::filesystem::path path(module_path);
-        const auto root = path.parent_path() / L"GtaNativeSub";
-        const auto log = path.parent_path() / L"GtaNativeSub.log";
-        wcsncpy_s(g_root_path, root.c_str(), _TRUNCATE);
-        wcsncpy_s(g_log_path, log.c_str(), _TRUNCATE);
+        ResolveRuntimePaths(std::filesystem::path(module_path).parent_path());
     }
-    HMODULE vice_hook = GetModuleHandleW(L"ViceHook.dll");
-    auto script_register = vice_hook
-        ? reinterpret_cast<void (*)(HMODULE, void (*)())>(GetProcAddress(vice_hook, "scriptRegister"))
-        : nullptr;
-    g_script_wait = vice_hook
-        ? reinterpret_cast<void (*)(DWORD)>(GetProcAddress(vice_hook, "scriptWait")) : nullptr;
-    g_get_game_base = vice_hook
-        ? reinterpret_cast<void* (*)()>(GetProcAddress(vice_hook, "getGameBase")) : nullptr;
-    if (script_register && g_script_wait && g_get_game_base) {
+    HostExports host = FindHostExports();
+    if (host.script_register) {
+        g_host_name = host.name;
+        g_script_wait = host.script_wait;
+        g_get_game_base = host.get_game_base;
+        g_host_registered.store(true, std::memory_order_release);
         if (InterlockedCompareExchange(&g_script_started, 1, 0) == 0) {
-            Log("ViceHook detected; registering native subtitle script");
-            script_register(module, &ScriptMain);
+            Log("%s detected; registering native subtitle script", g_host_name.c_str());
+            host.script_register(module, &ScriptMain);
         }
     } else {
-        Log("ViceHook exports unavailable; waiting for VISE plugin initialization");
+        Log("no script host exports at attach; waiting for VISE or standalone fallback");
+        HANDLE thread = CreateThread(nullptr, 0, &StandaloneCompatWorker, nullptr, 0, nullptr);
+        if (thread) CloseHandle(thread);
+        else Log("cannot start standalone fallback worker: error=%lu", GetLastError());
     }
     return TRUE;
 }
 
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
     static const char name[] = "GtaNativeSub Native Subtitle Replacer";
-    static const char version[] = "0.4.9";
+    static const char version[] = "0.5.0";
     static const char author[] = "GtaNativeSub contributors";
     if (info) {
         info->size = sizeof(*info);
@@ -847,6 +1013,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
     }
     g_vise_host = host;
     g_vise_mode = true;
+    g_host_name = "VISE";
+    g_host_registered.store(true, std::memory_order_release);
     vise_handle_t handle{};
     const vise_status_t status = host->register_script(host->ctx, &ViseScriptEntry, nullptr, &handle);
     if (status != VISE_OK) {

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)][string]$RunnerPath,
+    [string]$RunnerPath,
     [string]$LoaderDirectory = 'plugins',
     [string]$BackupDirectory,
     [switch]$IncludeLogs,
@@ -9,6 +9,22 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'discover.ps1')
+if (-not $RunnerPath) {
+    foreach ($candidate in (Find-NsrRunnerCandidates '')) {
+        $choice = Get-NsrLoaderChoice $candidate.RunnerPath ''
+        if (-not $choice) { continue }
+        if (Test-Path -LiteralPath (Join-Path $choice.LoaderPath 'GtaNativeSub.asi') -PathType Leaf) {
+            $RunnerPath = $candidate.RunnerPath
+            if (-not $PSBoundParameters.ContainsKey('LoaderDirectory')) {
+                $LoaderDirectory = $choice.LoaderPath
+            }
+            Write-Host "Auto-detected installed runner: $RunnerPath"
+            break
+        }
+    }
+}
+if (-not $RunnerPath) { throw 'RunnerPath was not supplied and no installed GtaNativeSub was auto-detected.' }
 $runner = (Resolve-Path -LiteralPath $RunnerPath).Path
 $plugins = if ([System.IO.Path]::IsPathRooted($LoaderDirectory)) {
     $LoaderDirectory
@@ -48,9 +64,9 @@ if (-not $Execute) {
     return
 }
 
-$processNames = @('game_scarlett_master', 'vodka', 'vodka-launcher', 'vodka-continued', 'vodka-continued-launcher', 'larp', 'AmericasLauncher')
-$running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $processNames -contains $_.ProcessName }
-if ($running) { throw 'Close the game and launcher before uninstalling.' }
+if (Test-NsrGameRunning $runner '') {
+    throw 'The game is still running from this runner. Close it before uninstalling.'
+}
 
 if (-not $BackupDirectory) {
     $BackupDirectory = Join-Path "$plugins/.disabled" ("GtaNativeSub-backup-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))

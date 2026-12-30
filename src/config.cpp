@@ -3,6 +3,7 @@
 #include "text_index.h"
 #include "vise.h"
 
+#define NOMINMAX
 #include <windows.h>
 
 #include <algorithm>
@@ -11,6 +12,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <cwctype>
 #include <fstream>
 #include <regex>
@@ -769,9 +771,78 @@ Settings Collect(const Live& live, const Settings& base) {
     return result;
 }
 
+bool LocateSignature(uintptr_t image_base, uint32_t image_size,
+                     const std::vector<uint8_t>& needle, uint64_t* rva) {
+    if (!image_base || !image_size || !rva || needle.empty() || needle.size() > 64) return false;
+    HANDLE process = GetCurrentProcess();
+    SIZE_T read = 0;
+    IMAGE_DOS_HEADER dos{};
+    if (!ReadProcessMemory(process, reinterpret_cast<const void*>(image_base), &dos, sizeof(dos),
+                           &read) ||
+        read != sizeof(dos) || dos.e_magic != IMAGE_DOS_SIGNATURE || dos.e_lfanew <= 0 ||
+        dos.e_lfanew > 16 * 1024 * 1024)
+        return false;
+    IMAGE_NT_HEADERS64 nt{};
+    if (!ReadProcessMemory(process, reinterpret_cast<const void*>(image_base + dos.e_lfanew), &nt,
+                           sizeof(nt), &read) ||
+        read != sizeof(nt) || nt.Signature != IMAGE_NT_SIGNATURE ||
+        nt.OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC)
+        return false;
+    const WORD count = nt.FileHeader.NumberOfSections;
+    if (!count || count > 96) return false;
+    const ULONG headers_offset = static_cast<ULONG>(
+        dos.e_lfanew + sizeof(nt.Signature) + sizeof(IMAGE_FILE_HEADER) +
+        nt.FileHeader.SizeOfOptionalHeader);
+    std::vector<IMAGE_SECTION_HEADER> sections(count);
+    if (!ReadProcessMemory(process,
+                           reinterpret_cast<const void*>(image_base + headers_offset),
+                           sections.data(), sections.size() * sizeof(IMAGE_SECTION_HEADER),
+                           &read) ||
+        read != sections.size() * sizeof(IMAGE_SECTION_HEADER))
+        return false;
+
+    constexpr size_t kChunk = 64 * 1024;
+    std::vector<uint8_t> buffer(kChunk + 64);
+    uint64_t hits = 0, found = 0;
+    for (const auto& section : sections) {
+        if (!(section.Characteristics & IMAGE_SCN_MEM_EXECUTE) || !section.SizeOfRawData) continue;
+        const uint32_t span = std::min(section.Misc.VirtualSize ? section.Misc.VirtualSize
+                                                                : section.SizeOfRawData,
+                                       section.SizeOfRawData);
+        if (!span) continue;
+        for (uint32_t offset = 0; offset < span;) {
+            const uint32_t want = static_cast<uint32_t>(std::min<size_t>(kChunk, span - offset));
+            if (!ReadProcessMemory(process,
+                                   reinterpret_cast<const void*>(image_base + section.VirtualAddress +
+                                                                 offset),
+                                   buffer.data(), want, &read) ||
+                read != want)
+                break;
+            for (size_t i = 0; i + needle.size() <= want; ++i) {
+                if (std::memcmp(buffer.data() + i, needle.data(), needle.size()) == 0) {
+                    const uint64_t candidate =
+                        static_cast<uint64_t>(section.VirtualAddress) + offset + i;
+                    if (candidate != found) {
+                        found = candidate;
+                        ++hits;
+                    }
+                    if (hits > 1) return false;
+                }
+            }
+            if (want < needle.size()) break;
+            offset += want - static_cast<uint32_t>(needle.size() - 1);
+        }
+    }
+    if (hits == 1) {
+        *rva = found;
+        return true;
+    }
+    return false;
+}
+
 bool SelectProfile(const std::filesystem::path& root, const std::string& build,
                    uint32_t coff_timestamp, uint32_t image_size, bool allow_any_caller,
-                   Profile* selected, std::string* error) {
+                   Profile* selected, std::string* error, uintptr_t image_base) {
     if (!coff_timestamp) {
         if (error) *error = "target PE timestamp is unavailable";
         return false;
@@ -797,10 +868,16 @@ bool SelectProfile(const std::filesystem::path& root, const std::string& build,
         if (!wildcard) {
             if (build.empty() || !EqualNoCase(candidate.build, build)) continue;
         }
+        const std::string timestamp_text =
+            Lower(WideToUtf8(Trim(ReadIni(path, L"identity", L"coff_timestamp"))));
+        const bool wildcard_timestamp = timestamp_text.empty() || timestamp_text == "*";
         uint64_t timestamp = 0, declared_size = 0;
-        if (!ParseU64(WideToUtf8(Trim(ReadIni(path, L"identity", L"coff_timestamp"))), &timestamp) ||
-            timestamp == 0 || timestamp > 0xffffffffULL || timestamp != coff_timestamp)
+        if (wildcard_timestamp) {
+            timestamp = coff_timestamp;
+        } else if (!ParseU64(timestamp_text, &timestamp) || timestamp == 0 ||
+                   timestamp > 0xffffffffULL || timestamp != coff_timestamp) {
             continue;
+        }
         const std::string size_text = WideToUtf8(Trim(ReadIni(path, L"identity", L"image_size")));
         if (!size_text.empty()) {
             if (!ParseU64(size_text, &declared_size) || declared_size > 0xffffffffULL) {
@@ -811,14 +888,25 @@ bool SelectProfile(const std::filesystem::path& root, const std::string& build,
         }
         candidate.coff_timestamp = static_cast<uint32_t>(timestamp);
         candidate.image_size = static_cast<uint32_t>(declared_size);
-        if (!ParseU64(WideToUtf8(Trim(ReadIni(path, L"hook", L"rva"))), &candidate.lookup_rva) ||
-            candidate.lookup_rva == 0 || candidate.lookup_rva > 0xffffffffULL) {
-            last_error = "invalid or missing hook rva in " + WideToUtf8(path.filename().wstring());
-            continue;
-        }
         if (!ParseExpected(WideToUtf8(Trim(ReadIni(path, L"hook", L"expected"))), &candidate.expected)) {
             last_error = "expected must contain 8..32 bytes as hexadecimal in " + WideToUtf8(path.filename().wstring());
             continue;
+        }
+        const std::string rva_text = Lower(WideToUtf8(Trim(ReadIni(path, L"hook", L"rva"))));
+        const bool auto_rva = rva_text == "auto";
+        if (!auto_rva &&
+            (!ParseU64(rva_text, &candidate.lookup_rva) || candidate.lookup_rva == 0 ||
+             candidate.lookup_rva > 0xffffffffULL)) {
+            last_error = "invalid or missing hook rva in " + WideToUtf8(path.filename().wstring());
+            continue;
+        }
+        if (auto_rva || wildcard_timestamp) {
+            if (!image_base || !image_size ||
+                !LocateSignature(image_base, image_size, candidate.expected, &candidate.lookup_rva)) {
+                last_error = "signature did not uniquely match the running image in " +
+                             WideToUtf8(path.filename().wstring());
+                continue;
+            }
         }
         const std::string kind = Lower(WideToUtf8(Trim(ReadIni(path, L"hook", L"kind", L"text_lookup"))));
         if (kind == "text_lookup") candidate.kind = HookKind::kTextLookup;
@@ -872,7 +960,7 @@ bool SelectProfile(const std::filesystem::path& root, const std::string& build,
             last_error = "text_lookup profile has no subtitle callers; set allow_any_caller=1 only for diagnosis";
             continue;
         }
-        const int specificity = wildcard ? 1 : 2;
+        const int specificity = (wildcard ? 0 : 2) + (wildcard_timestamp ? 0 : 1);
         if (specificity > best_specificity) {
             best_specificity = specificity;
             matches = 1;

@@ -237,9 +237,14 @@ bool SaveSettings(const std::filesystem::path& root, const Settings& settings, s
 void Publish(const Settings& settings, Live* live);
 // Builds a full Settings view from live plus the immutable fields of base.
 Settings Collect(const Live& live, const Settings& base);
+// Scans executable PE sections of the live image for a unique byte signature
+// and returns its RVA. Used to auto-locate the subtitle hook across runner
+// rebuilds whose PE timestamp or image size changed.
+bool LocateSignature(uintptr_t image_base, uint32_t image_size,
+                     const std::vector<uint8_t>& needle, uint64_t* rva);
 bool SelectProfile(const std::filesystem::path& root, const std::string& build,
                    uint32_t coff_timestamp, uint32_t image_size, bool allow_any_caller,
-                   Profile* selected, std::string* error);
+                   Profile* selected, std::string* error, uintptr_t image_base = 0);
 bool ParseU64(const std::string& text, uint64_t* value);
 std::string WideToUtf8(std::wstring_view input);
 

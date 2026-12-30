@@ -67,6 +67,7 @@ $checksums = @()
 foreach ($relative in @('GtaNativeSub.asi', 'GtaSub.asi', 'GtaNativeSub/config.ini',
                         'GtaNativeSub/data/zh-Hans.nsr',
                         'GtaNativeSub/profiles/game_scarlett_master_6AF783D4.ini',
+                        'GtaNativeSub/profiles/scarlett_signature.ini',
                         'GtaNativeSub/runtime/python.exe',
                         'GtaNativeSub/tools/native_subtitles_worker.py',
                         'GtaNativeSub/gamesub/probe_speech.py',

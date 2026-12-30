@@ -1,12 +1,15 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)][string]$RunnerPath,
-    [Parameter(Mandatory = $true)][string]$GamePath,
+    [string]$RunnerPath,
+    [string]$GamePath,
     [string]$LoaderDirectory = 'plugins',
+    [string]$SearchRoot,
+    [switch]$AllowUnknownLoader,
     [switch]$DryRun
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'discover.ps1')
 $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $packageRoot = Split-Path -Parent $scriptRoot
 $releaseAsi = Join-Path $packageRoot 'GtaNativeSub.asi'
@@ -23,38 +26,9 @@ if (Test-Path -LiteralPath $releaseAsi -PathType Leaf) {
     throw 'GtaNativeSub.asi not found in the release package or dist folder.'
 }
 
-$game = (Resolve-Path -LiteralPath $GamePath).Path
-$runner = (Resolve-Path -LiteralPath $RunnerPath).Path
-$loader = if ([System.IO.Path]::IsPathRooted($LoaderDirectory)) {
-    $LoaderDirectory
-} else {
-    Join-Path $runner $LoaderDirectory
-}
-if (-not (Test-Path -LiteralPath $loader -PathType Container)) {
-    throw "Loader folder missing: $loader"
-}
-if (-not (Test-Path -LiteralPath $audioProbe -PathType Leaf)) {
-    throw "Audio probe ASI is missing: $audioProbe"
-}
-$isPlugins = (Split-Path -Leaf $loader) -ieq 'plugins'
-$gameExe = Join-Path $game 'game/game_scarlett_master.exe'
-if ($isPlugins) {
-    if (-not (Test-Path -LiteralPath (Join-Path $runner 'xinput1_4.dll') -PathType Leaf)) {
-        throw 'VISE/ASI loader xinput1_4.dll was not found in the runner folder.'
-    }
-    if (-not (Test-Path -LiteralPath (Join-Path $runner 'vise_core.dll') -PathType Leaf)) {
-        throw 'vise_core.dll was not found in the runner folder.'
-    }
-} else {
-    $viceHook = @((Join-Path $runner 'ViceHook.dll'), (Join-Path $loader 'ViceHook.dll')) |
-        Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }
-    if (-not $viceHook) {
-        throw "ViceHook.dll was not found in the runner or loader folder for: $loader"
-    }
-}
-if (-not (Test-Path -LiteralPath $gameExe -PathType Leaf)) { throw "Game executable not found: $gameExe" }
 $payloadFiles = @(
     'config.ini', 'data/zh-Hans.nsr', 'profiles/game_scarlett_master_6AF783D4.ini',
+    'profiles/scarlett_signature.ini',
     'runtime/python.exe', 'tools/native_subtitles_worker.py', 'gamesub/probe_speech.py',
     'worker_assets/gtasub_subs.pack.sqlite', 'worker_assets/catalog.vsc',
     'worker_assets/probe_map.sqlite', 'worker_assets/radio_stations.json'
@@ -64,23 +38,90 @@ foreach ($relative in $payloadFiles) {
         throw "Package payload is incomplete: $relative"
     }
 }
-
-$stream = [System.IO.File]::OpenRead($gameExe)
-$reader = [System.IO.BinaryReader]::new($stream)
-try {
-    $stream.Position = 0x3C
-    $peOffset = $reader.ReadUInt32()
-    $stream.Position = $peOffset + 8
-    $timestamp = $reader.ReadUInt32()
-} finally {
-    $reader.Dispose(); $stream.Dispose()
+$profileSpec = Get-NsrProfileSpec (Join-Path $payload 'profiles/game_scarlett_master_6AF783D4.ini')
+if (-not $profileSpec -or -not $profileSpec.Timestamp -or $profileSpec.Expected.Count -lt 8 -or -not $profileSpec.Rva) {
+    throw 'Profile PE timestamp / expected signature / RVA is incomplete.'
 }
-$profilePath = Join-Path $payload 'profiles/game_scarlett_master_6AF783D4.ini'
-$profileText = Get-Content -LiteralPath $profilePath -Raw
-if ($profileText -notmatch 'coff_timestamp=0x([0-9A-Fa-f]+)') { throw 'Profile PE timestamp is missing.' }
-$profileTimestamp = [Convert]::ToUInt32($Matches[1], 16)
-if ($timestamp -ne $profileTimestamp) {
-    throw ('Game build mismatch: exe=0x{0:X8} profile=0x{1:X8}' -f $timestamp, $profileTimestamp)
+
+# Auto-discover the runner and game image when arguments are omitted so the
+# same package works with the many launchers tracked on PortWatch VI.
+$explicitLoader = $PSBoundParameters.ContainsKey('LoaderDirectory')
+$autoSelected = $false
+if (-not $RunnerPath -or -not $GamePath) {
+    $candidates = Find-NsrRunnerCandidates $SearchRoot
+    if ($RunnerPath) {
+        $candidates = @($candidates | Where-Object { $_.RunnerPath -ieq (Resolve-Path -LiteralPath $RunnerPath).Path })
+    }
+    $matched = $null
+    foreach ($candidate in $candidates) {
+        $foundExe = Find-NsrGameExe $GamePath $candidate.RunnerPath $profileSpec
+        if ($foundExe) {
+            $matched = [pscustomobject]@{
+                RunnerPath = $candidate.RunnerPath
+                GameExe = $foundExe
+                LoaderPath = $candidate.LoaderPath
+                LoaderKind = $candidate.LoaderKind
+            }
+            break
+        }
+    }
+    if (-not $matched) {
+        throw 'Could not auto-detect a compatible runner + game image. Pass -RunnerPath, -GamePath and optionally -LoaderDirectory, or set VODKA_HOME / LARP_HOME / VICTORY_HOME / GTA6_GAME_PATH.'
+    }
+    $RunnerPath = $matched.RunnerPath
+    $GamePath = $matched.GameExe
+    if (-not $explicitLoader) {
+        $LoaderDirectory = $matched.LoaderPath
+        $loaderKind = $matched.LoaderKind
+    }
+    $autoSelected = $true
+    Write-Host "Auto-detected runner: $RunnerPath"
+    Write-Host "Auto-detected game:   $($matched.GameExe)"
+    Write-Host "Auto-detected loader: $LoaderDirectory ($loaderKind)"
+} else {
+    $GamePath = (Resolve-Path -LiteralPath $GamePath).Path
+}
+
+$runner = (Resolve-Path -LiteralPath $RunnerPath).Path
+$loaderChoice = Get-NsrLoaderChoice $runner ($(if ($explicitLoader) { $LoaderDirectory } else { '' }))
+$loader = if ($loaderChoice) {
+    $loaderChoice.LoaderPath
+} elseif ([System.IO.Path]::IsPathRooted($LoaderDirectory)) {
+    $LoaderDirectory
+} else {
+    Join-Path $runner $LoaderDirectory
+}
+if (-not (Test-Path -LiteralPath $loader -PathType Container)) {
+    if ($autoSelected -and -not $explicitLoader -and -not $DryRun) {
+        New-Item -ItemType Directory -Force -Path $loader | Out-Null
+    } else {
+        throw "Loader folder missing: $loader"
+    }
+}
+if (-not (Test-Path -LiteralPath $audioProbe -PathType Leaf)) {
+    throw "Audio probe ASI is missing: $audioProbe"
+}
+$loaderKind = if ($loaderChoice) { $loaderChoice.LoaderKind } else { 'Custom loader' }
+$loaderMarkers = @('xinput1_4.dll', 'dinput8.dll', 'winmm.dll', 'dxgi.dll', 'vise_core.dll',
+                   'ViceHook.dll', 'AudacityHook.dll', 'ScriptHookVI.dll', 'shvi_core.dll', 'a6modloader.dll')
+$hasLoader = @($loaderMarkers | Where-Object {
+    (Test-Path -LiteralPath (Join-Path $runner $_) -PathType Leaf) -or
+    (Test-Path -LiteralPath (Join-Path $loader $_) -PathType Leaf)
+}).Count -gt 0
+if (-not $hasLoader -and -not $AllowUnknownLoader) {
+    throw "No recognised VISE/ViceHook/ScriptHookVI/proxy ASI loader was found beside $runner. Install a loader first, or pass -AllowUnknownLoader for manual injection."
+}
+$gameExe = Find-NsrGameExe $GamePath $runner $profileSpec
+if (-not $gameExe) {
+    throw "No compatible GTA VI game image was found for $GamePath / $runner (timestamp 0x$('{0:X8}' -f $profileSpec.Timestamp) or subtitle_add signature)."
+}
+$peInfo = Get-NsrPeInfo $gameExe
+if ($peInfo.Timestamp -ne $profileSpec.Timestamp) {
+    if (-not (Test-NsrImageSignature $peInfo $profileSpec.Expected $profileSpec.Rva)) {
+        throw ('Game build mismatch: exe=0x{0:X8} profile=0x{1:X8} (signature did not match either)' -f
+               $peInfo.Timestamp, $profileSpec.Timestamp)
+    }
+    Write-Host "Note: game PE timestamp 0x$('{0:X8}' -f $peInfo.Timestamp) differs from profile; exact subtitle_add signature matched."
 }
 
 $targetAsi = Join-Path $loader 'GtaNativeSub.asi'
@@ -90,10 +131,8 @@ if ((Test-Path -LiteralPath $targetAsi) -or (Test-Path -LiteralPath $targetPaylo
     (Test-Path -LiteralPath $targetProbe)) {
     throw 'GtaNativeSub is already installed. Use reinstall.ps1 for a verified backup, cleanup and reinstall.'
 }
-$processNames = @('game_scarlett_master', 'vodka', 'vodka-launcher', 'vodka-continued', 'vodka-continued-launcher', 'larp', 'AmericasLauncher')
-if (-not $DryRun) {
-    $running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $processNames -contains $_.ProcessName }
-    if ($running) { throw 'Close the game and launcher before installing.' }
+if (-not $DryRun -and (Test-NsrGameRunning $runner $gameExe)) {
+    throw 'The game is still running from this runner. Close it before installing.'
 }
 
 $copies = [System.Collections.Generic.List[object]]::new()
@@ -141,17 +180,17 @@ foreach ($item in $copies) {
     }
     $installed.Add($item.Relative.Replace('/', '\'))
 }
-$version = '0.4.9'
+$version = '0.5.0'
 $notice = Join-Path $payload 'NOTICE.txt'
 if (Test-Path -LiteralPath $notice) {
     $first = Get-Content -LiteralPath $notice -TotalCount 1
     if ($first -match '([0-9]+\.[0-9]+\.[0-9]+)') { $version = $Matches[1] }
 }
-$loaderLabel = if ($isPlugins) { 'VISE plugins' } else { 'ViceHook mods (' + (Split-Path -Leaf $loader) + ')' }
+$loaderLabel = $loaderKind + ' (' + (Split-Path -Leaf $loader) + ')'
 $manifest = [pscustomobject]@{
     name = 'GtaNativeSub'; version = $version; installed_at = (Get-Date).ToString('o')
-    game_path = $game; runner_path = $runner; loader = $loaderLabel
-    loader_path = $loader; files = @($installed)
+    game_path = (Split-Path -Parent $gameExe); runner_path = $runner; loader = $loaderLabel
+    loader_path = $loader; auto_detected = [bool]$autoSelected; files = @($installed)
 }
 if ($DryRun) {
     Write-Host 'Preview only; no files were copied.'

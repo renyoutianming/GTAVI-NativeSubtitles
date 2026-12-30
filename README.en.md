@@ -1,212 +1,114 @@
-# GtaNativeSub
+# GTAVI-NativeSubtitles (GtaNativeSub)
 
-**简体中文** · [**English**](README.en.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md)
+[**简体中文**](README.md) · **English** · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md)
 
-Replace the **native dialogue subtitles** of *Grand Theft Auto VI* (Scarlett, build `game_scarlett_master.exe` PE timestamp `0x6AF783D4`) with translations — by changing the text the game itself renders, not by drawing a second HUD on top of it.
+> Current version **v0.4.9** · [Download the release ZIP](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) · [GTA6-Mods page](https://gta6-mods.fr/zh/gtavi-nativesubtitles/)
 
-Current release: **v0.4.9** → [Download the release package](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest)
+A Simplified Chinese localisation mod for the **unofficial PC port of GTA VI**. It replaces the game's native dialogue subtitles with translated text and adds captions for audio that has no dialogue subtitles at all — radio hosts, song lyrics, nearby pedestrians and police dispatch.
 
-> This is a single-player text-replacement mod. It is not affiliated with or endorsed by Rockstar Games or Take-Two Interactive, ships no game executable or game resource files, and must not be used in multiplayer / anti-cheat environments.
+## What it actually gives you
 
-## Check for updates
-
-The **Updates** tab checks both release streams manually (nothing is downloaded on startup):
-
-| Item | Local version | Remote version | What is installed |
-| --- | --- | --- | --- |
-| This mod | `GtaNativeSub\NOTICE.txt` header version | `renyoutianming/GTAVI-NativeSubtitles/releases/latest` (tag + zip SHA256) | `GtaNativeSub.asi` and payload; your `config.ini` is preserved |
-| Translation data | `source_commit` / `subtitle_revision` in `data\<locale>.nsr` | `liusihang/GTAVI-LocalizationPlus-Translations/releases/latest` (`pack.<locale>.zip` SHA256) | Rebuilds `data\<locale>.nsr` with `tools\build_translation_map.py` (and `worker_assets\gtasub_subs.pack.sqlite` for zh-Hans) |
-
-- Press Enter on **Check for updates**, then choose **Yes, download** or **No, cancel** separately for the mod and the translation library (Esc cancels).
-- Downloads are GitHub-HTTPS-only and verified against the asset SHA256 digest. Because the game locks `GtaNativeSub.asi` and `data\*.nsr`, the asset is staged under `GtaNativeSub\updates\downloads` with `pending.json`, `apply_update.bat` and a detached waiter that installs it **after the game exits**; old files are backed up under `updates\backup`.
-- Translation text remains **LocalizationPlus** community work (CC BY-SA 4.0, attribution: LocalizationPlus translation contributors); see [Translation source](#translation-source). Offline failures only show in the status row and leave installed files untouched.
-
-## Screenshots
-
-| Self-drawn audio captions (simulated frame) | Settings panel · General tab |
+| Area | Result |
 | --- | --- |
-| <img src="docs/images/demo-overlay-captions.png" width="440" alt="Overlay audio captions: radio at top, police radio on both sides, native dialogue at bottom"> | <img src="docs/images/panel-general.png" width="440" alt="Settings panel, General tab (Simplified Chinese UI)"> |
-| **Categories tab**: six categories with switches and a placement · font-size summary | **Category style page**: show switch, placement, font size and speaker / text / outline colours |
-| <img src="docs/images/panel-categories.png" width="440" alt="Settings panel, Categories tab"> | <img src="docs/images/panel-style.png" width="440" alt="Category style page (English UI)"> |
-| **Updates tab**: both versions, check action and status | **Confirmation page**: explicit Yes / No before downloading |
-| <img src="docs/images/panel-update.png" width="440" alt="Updates tab"> | <img src="docs/images/panel-update-confirm.png" width="440" alt="Update confirmation page"> |
+| **Native dialogue subtitles** | Replaces the string the game itself renders — no second HUD stacked on top. The game's font, outline, timing and `Speaker: text` format stay untouched. If a line isn't in the translation index, or the game build doesn't match, the original English text is shown instead. |
+| **Audio captions** | Radio hosts, lyrics, pedestrian chatter and police dispatch appear in the same native-dialogue style. Radio lines carry the station name (e.g. `Afrobank FM: …`); police lines carry `Dispatcher` / `Air Dispatch` / `Officer` (Chinese labels from the translation library); lyrics and pedestrians have no prefix. |
+| **Per-category control** | Six categories matching the translation library — Radio & podcasts, Music & lyrics, NPC dialogue, Police radio, Mile Zero (base & military radio), Police report supplement — each with its own **show/hide switch, placement, font scale (60–180%) and speaker / text / outline colours**. Placement options are bottom (native position), top, or a narrow column on the left/right edge that keeps the centre of the screen clear; the bounds of all four zones are adjustable too. |
+| **In-game settings panel** | Press **F8** (rebindable) or use the pause-menu entry. Five tabs: General → Categories → Placement → Panel → Updates. Every change applies immediately and is saved to `config.ini` — no restart. The panel supports **12 interface languages**, and the panel language is independent of the translation library in use. |
+| **Update checker** | The Updates tab checks the mod and the translation library **manually**; you choose Yes or No for each. Downloads are verified with SHA256 and installed after you exit the game, with old files backed up and your `config.ini` preserved. |
 
-> Demo images were generated by the plugin's own rendering code (`src/overlay.cpp`) in an offline preview harness with a simulated game frame and sample translations — **not in-game screenshots**. Badge version 0.4.9; the UI is shown in Simplified Chinese and English (`menu_language` supports 12 languages).
+**Know the limits before installing**
 
-## Translation source
+- Native **dialogue** subtitle position and font size are controlled by the game, not by this mod. Only the six **audio caption** categories above can be repositioned, recoloured and resized.
+- Only the **Simplified Chinese** translation library ships in the release (~1.27 million approved lines from LocalizationPlus). The 12 panel languages are interface translations, not bundled subtitle translations.
+- This build is tied to a specific game build and loader (below). No game files, no piracy bypass; single-player use only.
 
-**The Simplified Chinese translation is not original work of this project.** It comes from the open-source community project **LocalizationPlus**:
+## Before you install
 
-| Project | URL | Purpose |
-| --- | --- | --- |
-| Veyra-LocalizationPlus | <https://github.com/liusihang/Veyra-LocalizationPlus> | main translation repository |
-| GTAVI-LocalizationPlus-Translations | <https://github.com/liusihang/GTAVI-LocalizationPlus-Translations> | translation, glossary and proofreading data |
+1. **Windows 10/11 x64** with a working **unofficial PC port of GTA VI**. This release targets Scarlett (`game\game_scarlett_master.exe`, PE timestamp `0x6AF783D4`).
+2. A **VISE-compatible loader** ([VISE setup](https://gta6-mods.fr/zh/vise-vi-script-extender/)): Vodka-style runners load ASI plugins from `plugins\`, while ViceHook / LARP use `mods\`. The mod is an ASI plugin and needs one of these loaders.
+3. **Chinese glyphs in the game fonts** — without them translated lines appear as empty boxes.
+4. **Close the game and launcher first**, and leave ~600 MB free (the ZIP is ~240 MB).
+5. Audio captions require the bundled `GtaSub.asi` audio probe and the bundled portable Python runtime. Without them, native dialogue replacement still works.
 
-- **Source revision**: upstream commit `f202392936c87b61f980f1346de8f85219060a0e` (short `f2023929`), pack revision `2026.12.27-f2023929`.
-- **What this project does**: `tools/build_translation_map.py` packs the upstream translation into the read-only index `data/zh-Hans.nsr` (1,266,671 approved Simplified Chinese records); the audio caption cue data in `worker_assets/` is derived from the same translation source. The translated text itself is written and proofread by LocalizationPlus contributors; this project does not rewrite it.
-- **License and attribution**: translation data is licensed under **CC BY-SA 4.0** (see [`LICENSE-TRANSLATIONS.md`](LICENSE-TRANSLATIONS.md)). Redistribution and adaptations must retain attribution to **LocalizationPlus translation contributors** and use the same license. Contributors grant this license only for the rights they hold in their original contributions.
-- **Excluded material**: game dialogue, lyrics, names and other third-party source text remain with their respective rights holders (Rockstar Games / Take-Two Interactive) and are not covered by this project's GPL / CC grants.
-- **Other languages**: the repository does not redistribute translation libraries other than Simplified Chinese (`zh-Hans.nsr`). The panel's "Translation language" row lists only the `.nsr` files actually present in `data\`; obtain other languages from upstream or generate them with `tools\build_translation_map.py`.
+## Installation
 
-## Purpose — what it does and why
-
-GtaNativeSub is an **ASI plugin** loaded by a VISE-compatible host (Vodka-style runner `plugins\`, or ViceHook / LARP `mods\`). It has two halves:
-
-1. **Native subtitle replacement.** The plugin hooks the game's subtitle text function and swaps the returned text (or the third argument) with the matching entry from a packed translation index (`data\*.nsr`). When a line is not in the index, or the build/profile does not match, the original game text is returned untouched. Because only the text changes, the native font, outline, timing and `Speaker: text` format stay exactly as shipped by the game.
-2. **Audio caption bridge.** Radio hosts, song lyrics, nearby pedestrian chatter and police dispatch have no native dialogue subtitles. A bundled portable Python worker (`tools\native_subtitles_worker.py`) reads the `AudioProbe.state / .speech / .lookups` files written by the unmodified `GtaSub.asi` audio probe, resolves them against packed cue data (`worker_assets\`), and turns them into captions. By default (`caption_render=overlay`) the plugin draws them itself in a native-dialogue style — bold text, thick outline, soft shadow, no background bar, separately coloured speaker name — or with `caption_render=native` queues them through the game's own `subtitle_add` and subtitle manager.
-
-Everything is configurable in-game without restarting: press **F8** (rebindable) or pick **GtaNativeSub 字幕设置** in the pause menu.
-
-## Features
-
-- **Text-level replacement**: no HUD overlay, no duplicate subtitle line; native typography preserved.
-- **Six caption categories** mirroring the translation library: Radio & podcasts, Music & lyrics, NPC dialogue, Police radio, Mile Zero (base & military radio), Police report supplement.
-- **Per-category control**: show/hide, placement (`bottom` native position / `top` / `left` / `right` side column), font scale (60–180%) and speaker / text / outline colours — each category independently.
-- **Adjustable placement ranges**: top Y, bottom Y, side Y, side column max width and edge inset, all as percentages of the game window.
-- **Speaker prefixes** matching native dialogue: station name for radio hosts, dispatcher / air dispatch / officer for police radio; lyrics and pedestrian chatter have no prefix.
-- **Self-drawn settings panel** (GDI+ layered window) localised into **12 languages**: zh-Hans, zh-Hant, en, ja, ko, ru, es, pt, fr, de, it, pl. `menu_language=auto` follows the active translation library's locale; display language and translation language are independent.
-- **Live translation library switch**: cycle every `data\*.nsr` found next to the plugin and apply it on the fly (`locale` / `database` written back to `config.ini`).
-- **Custom panel hotkey**: default **F8**, rebindable in the panel; while the panel is open a low-level keyboard hook (`WH_KEYBOARD_LL`) swallows **only** the keys the panel consumes (arrows, Enter, Esc, Backspace, Tab, current hotkey; every key while capturing a new hotkey) so WASD, typing and other keys still reach the game. Releases stop long-press repeats immediately.
-- **Safe fallbacks everywhere**: wrong build, failed first-byte check, unparsable text, missing translation — the original text is shown and the reason is logged.
-- **Verified installer / uninstaller / reinstaller** (dry-run by default, SHA-256 per file, Recycle Bin on removal) and a reproducible build with tests.
-
-## Requirements
-
-| Item | Requirement |
-| --- | --- |
-| OS | Windows 10/11 x64 |
-| Loader | A VISE-compatible host (e.g. a Vodka-style runner, installs to `plugins\`), or a ViceHook / LARP native `mods\` directory (`install.ps1 -LoaderDirectory mods`) |
-| Game | `<game>\game\game_scarlett_master.exe` whose PE timestamp matches the bundled profile |
-| Host capabilities | `hooks` (required for subtitle replacement); `keyboard` and `pause_menu` enable the in-game panel and pause-menu entry. The panel and default overlay captions are drawn by the plugin itself and do not rely on host `overlay_draw`. |
-| Fonts | The game must provide Chinese glyphs, otherwise translated lines show as boxes |
-
-## Install
-
-Download `GtaNativeSub-0.4.9-scarlett-6AF783D4.zip` from [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) and either:
+1. Download `GtaNativeSub-0.5.0-scarlett-6AF783D4.zip` from [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) and extract it (SHA256: `f6f1244e00a7c77b865b12c299a4697a8cf8450a796e0b729202c0c72dfc7ef4`).
+2. Open PowerShell in the extracted folder (Shift + Right Click → *Open in PowerShell*) and run a **dry run** first. The installer auto-detects your launcher, loader directory and game image (VODKA, LarpCity, VIctory, AmericasLauncher, ScriptHook VI, VISE, ViceHook, AudacityHook and plain ASI proxy loaders), checks build and package integrity, and prints the paths that would be written without copying anything:
 
 ```powershell
-# Dry run first: verifies loader, game build, package integrity and lists target paths
-.\installer\install.ps1 -RunnerPath "<runner directory>" -GamePath "<game directory>" -DryRun
-
-# Install into a VISE runner's plugins\ directory
-.\installer\install.ps1 -RunnerPath "<runner directory>" -GamePath "<game directory>"
-
-# Or into a ViceHook / LARP mods\ directory
-.\installer\install.ps1 -RunnerPath "<runner directory>" -GamePath "<game directory>" -LoaderDirectory mods
+.\installer\install.ps1 -DryRun
 ```
 
-or copy manually so the layout below ends up next to the loader DLL:
+3. If the detected targets are right, install:
+
+```powershell
+.\installer\install.ps1
+```
+
+If auto-detection fails, specify the paths explicitly (`plugins\` for VISE, `mods\` for ViceHook / LARP, `mods\GtaNativeSub\` for ScriptHook VI):
+
+```powershell
+.\installer\install.ps1 -RunnerPath "<runner folder>" -GamePath "<game folder>" -LoaderDirectory plugins
+```
+
+Full launcher matrix, environment variables and conflict notes: [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md).
+
+4. Start the game and press **F8**. Seeing the panel and translated dialogue means the install is good. To confirm the audio caption bridge is running, check `<loader>\GtaNativeSub.log` for `loader=...`, `profile=...`, `translation map loaded` and `caption bridge started`.
+
+> Manual copying also works, but the layout must be preserved: `GtaSub.asi` sits beside `GtaNativeSub.asi`, and the `GtaNativeSub\` folder sits beside both.
 
 ```text
 <loader>\
   GtaNativeSub.asi
-  GtaSub.asi                      audio probe (writes AudioProbe.*)
-  GtaNativeSub\
-    config.ini  NOTICE.txt  LICENSE  LICENSE-TRANSLATIONS.md
-    data\zh-Hans.nsr              translation index (~275 MB)
-    profiles\*.ini                game-build profiles
-    runtime\                      portable Python 3.12 runtime
-    tools\native_subtitles_worker.py
-    gamesub\probe_*.py
-    worker_assets\                gtasub_subs.pack.sqlite, catalog.vsc, probe_map.sqlite, radio_stations.json
+  GtaSub.asi
+  GtaNativeSub\  config.ini / data\zh-Hans.nsr / profiles\ / runtime\ / tools\ / gamesub\ / worker_assets\
 ```
 
-The plugin locates its config, translation index, profile and `AudioProbe.*` relative to the ASI folder, so this layout must be kept and `GtaSub.asi` must sit beside `GtaNativeSub.asi`.
-
-Uninstall with `.\installer\uninstall.ps1 -RunnerPath "<runner>"` (preview) and add `-Execute` to back up, verify and move only GtaNativeSub's files to the Recycle Bin. Upgrade with `.\installer\reinstall.ps1 -RunnerPath "<runner>" -GamePath "<game>" -Execute`.
-
-## Using the in-game panel
-
-Open with **F8** (default, rebindable) or the **GtaNativeSub 字幕设置** pause-menu entry.
-
-| Key | Action |
-| --- | --- |
-| `Tab` / `Shift+Tab` | Switch between the five tabs: General → Categories → Placement → Panel → Updates (each tab remembers its cursor) |
-| `↑` / `↓` | Select a row (wraps) |
-| `←` / `→` | Adjust a value or toggle; on a category row cycles its placement; in the style page adjusts placement, font size and the three colours. Hold to repeat, release stops at once |
-| `Enter` | Confirm; on a category row opens its style page; on the hotkey row starts capturing a new key; runs maintenance actions |
-| `Esc` / `Backspace` | In a style page: back to the category list; while capturing: cancel capture; on any top-level tab: close the panel and release the keyboard hook |
-| Current hotkey (default `F8`) | Toggle the panel |
-
-The **Categories** tab shows each category with its switch and a `placement · font size` summary (e.g. `Top · 100%`); `Enter` opens the style page with show switch, position, font size and speaker / text / outline colours (colour rows preview a swatch).
-
-## Configuration
-
-`<loader>\GtaNativeSub\config.ini` (all settings can also be changed live from the panel and are written back line by line, keeping comments and unknown keys):
-
-```ini
-[settings]
-enabled=1
-fuzzy=1
-fuzzy_threshold=0.92
-fuzzy_margin=0.03
-allow_any_caller=0
-log_matches=0
-locale=zh-Hans
-database=data\zh-Hans.nsr
-bridge=1
-caption_render=overlay
-menu_language=auto
-menu_hotkey=F8
-```
-
-Per-category keys: `show_<category>`, `pos_<category>` (`bottom|top|left|right`), `scale_<category>` (60–180), `speaker_color_<category>`, `text_color_<category>`, `outline_color_<category>`, with categories `radio`, `music`, `npc`, `police`, `military`, `police_report`. Placement ranges: `top_y`, `bottom_y`, `side_y`, `side_width`, `side_inset`.
-
-The full Chinese manual in [`README.md`](README.md) documents every key, the complete panel reference, logging, troubleshooting, profile details and tests.
-
-## Build from source
-
-Requires Visual Studio C++ x64 (`vswhere` must find `vcvars64.bat`). The repository tracks source, scripts, tests, docs and small third-party sources; the large binaries and data (`data\*.nsr` ≈ 275 MB, `worker_assets\` ≈ 290 MB, `runtime\` ≈ 22 MB) are distributed only inside the release ZIP.
+**Upgrade / uninstall** (close the game first; preview by default, add `-Execute` to apply):
 
 ```powershell
-# 1. Get the large assets from the release ZIP (GtaNativeSub\data, worker_assets, runtime)
-#    and place them at the same paths in the repository root.
-#    Alternatively regenerate the translation index (~275 MB) with:
-#      runtime\python.exe tools\build_translation_map.py ...
-
-.\build.ps1 -Test          # compile + unit tests + 8 integration test groups
-.\build.ps1                # compile only
-.\build.ps1 -TestOnly      # run tests only
-.\installer\package.ps1    # assemble dist\GtaNativeSub-<version>-scarlett-6AF783D4.zip
-.\runtime\python.exe tests\test_bridge.py   # audio bridge worker tests
+.\installer\reinstall.ps1 -Execute
+.\installer\uninstall.ps1 -Execute
+# Add -RunnerPath / -GamePath / -LoaderDirectory if auto-detection does not find them
 ```
 
-Output: `dist\GtaNativeSub.asi` and the release ZIP. Flags: `/std:c++17 /O2 /MT /W4`, static CRT, no external runtime DLLs beyond Windows and the bundled Python runtime.
+Uninstalling first creates a SHA-256-verified backup and moves only this mod's files to the Recycle Bin; other mods are untouched.
 
-## Libraries, APIs and references
+## Using the panel in game
 
-GtaNativeSub calls or references the following (full table with links and licenses in [`docs/REFERENCES.md`](docs/REFERENCES.md)):
+**F8** toggles the panel. `Tab` / `Shift+Tab` switch tabs, `↑` `↓` select a row, `←` `→` change a value (hold to repeat, release stops immediately), `Enter` confirms or opens a detail page, `Esc` goes back or closes the panel.
 
-| Component | Author / Source | License | Role |
-| --- | --- | --- | --- |
-| VISE public C ABI (`vise.h`, ABI 1.8) | letilav0 | MIT | Host capability table (`hooks`, `keyboard`, `pause_menu`, logging) |
-| MinHook | Tsuda Kageyu and contributors | BSD 2-Clause | Instruction-relocating hooks on the ViceHook path |
-| GtaSub.asi (AudioProbe v2) from GtaSub-Native | k1447266100-alt and contributors | GPL-3.0 | Unmodified audio probe; also the reference for ASI loading |
-| Python 3.12 embeddable runtime | Python Software Foundation | PSF License | Runs the audio caption worker (sqlite3 built in) |
-| Translation data | LocalizationPlus contributors (liusihang/Veyra-LocalizationPlus, liusihang/GTAVI-LocalizationPlus-Translations) | CC BY-SA 4.0 | Simplified Chinese translations and derived cue data |
-| Win32 / GDI+ | Microsoft | System components | Low-level keyboard hook, layered windows, GDI+ text/shape drawing, file mapping, process management |
-| MSVC C++ toolchain | Microsoft | — | Build (`/std:c++17 /O2 /MT /W4`) |
+Common tasks:
 
-## Contributors
+- **Police radio on the right side only**: Categories → select *Police radio* → `Enter` → set placement to `right`, and switch off the categories you don't want. Use the Placement tab for column width and edge margin.
+- **English panel, Chinese subtitles**: Panel → *Display language* = English, leave *Translation language* at `简体中文 (zh-Hans)`.
+- **F8 conflicts with the game**: Panel → *Menu hotkey* → `Enter`, then press a new key (`Esc` cancels).
+- **Check for a new release**: Updates → *Check for updates*, then choose Yes or No separately for the mod and the translation library.
 
-See [`CONTRIBUTORS.md`](CONTRIBUTORS.md) for the complete list. Highlights:
+While the panel is open it only consumes the keys it uses (arrows, Enter, Esc, Backspace, Tab and the current hotkey); WASD and typing still reach the game.
 
-- **任由天明 ([@renyoutianming](https://github.com/renyoutianming))** — author and maintainer: plugin code, build/install/package scripts, tests, docs, releases.
-- **WorkBuddy (TeleAgent)** — AI coding assistant: pairing on the 0.4.x panel and keyboard hook, integration tests, packaging and multilingual documentation.
-- **LocalizationPlus translation contributors** — Simplified Chinese translation data (CC BY-SA 4.0).
-- **k1447266100-alt (GtaSub-Native)**, **Tsuda Kageyu (MinHook)**, **letilav0 (VISE ABI header)**, **Python Software Foundation** — third-party components listed above.
+## Preview images
 
-## License
+| Audio captions (simulated frame) | Settings panel · Categories tab |
+| --- | --- |
+| <img src="docs/images/demo-overlay-captions.png" width="440" alt="Audio captions: radio at top, police radio on both sides, native dialogue at bottom"> | <img src="docs/images/panel-categories.png" width="440" alt="Settings panel, Categories tab"> |
+| **Category style page**: switch, position, size and three colours | **Updates tab**: manual check for mod and translation updates |
+| <img src="docs/images/panel-style.png" width="440" alt="Category style page"> | <img src="docs/images/panel-update.png" width="440" alt="Updates tab"> |
 
-- Project code and documentation: **GNU GPL v3.0-only** — [`LICENSE`](LICENSE).
-- Community translation data: **CC BY-SA 4.0** — [`LICENSE-TRANSLATIONS.md`](LICENSE-TRANSLATIONS.md).
-- Third-party components keep their own licenses — [`NOTICE.txt`](NOTICE.txt), [`docs/REFERENCES.md`](docs/REFERENCES.md).
+> These are **demo images generated by the plugin's own rendering code** with a simulated game frame and sample translations — not in-game screenshots.
 
-## Known limitations (short)
+## Translation source
 
-- Native **dialogue** subtitle position and font size remain controlled by the game; only audio captions can be placed, scaled and coloured.
-- `GtaSub.asi` must run next to `GtaNativeSub.asi` for the audio bridge; without it audio captions are skipped with a log entry.
-- Custom hotkeys do not support key combinations; arrows, Enter, Esc, Backspace and Tab are reserved for the panel.
-- Build-specific profile: after a game update the profile and installer file names must be updated.
-- If the low-level keyboard hook is blocked (e.g. by security software), the panel still works but keys also reach the game — use the pause-menu entry instead.
-- Full overlay/overlay-caption behaviour has been validated with integration tests and fixture hosts; real-game hook interaction (other overlays, anti-cheat-free single-player only) depends on your environment.
+**The Simplified Chinese translation is not original work of this project.** It comes from the open-source community project **LocalizationPlus**: [Veyra-LocalizationPlus](https://github.com/liusihang/Veyra-LocalizationPlus) and [GTAVI-LocalizationPlus-Translations](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations). This release uses upstream commit `f202392936c87b61f980f1346de8f85219060a0e` (pack revision `2026.12.27-f2023929`); this project only packs the translations and derived audio cues into an index and does not rewrite them.
+
+Translation data is licensed under **CC BY-SA 4.0** ([`LICENSE-TRANSLATIONS.md`](LICENSE-TRANSLATIONS.md)). Redistribution or adaptation must credit **LocalizationPlus translation contributors** and use the same license. Game dialogue, lyrics and names remain the property of Rockstar Games / Take-Two Interactive and other rights holders.
+
+## Contributors, libraries and license
+
+- Contributors: [`CONTRIBUTORS.md`](CONTRIBUTORS.md) (author & maintainer: 任由天明 `@renyoutianming`; LocalizationPlus translation contributors; third-party authors below).
+- Libraries and APIs used or referenced: [`docs/REFERENCES.md`](docs/REFERENCES.md) (VISE C ABI, MIT; MinHook, BSD 2-Clause; GtaSub.asi / AudioProbe v2, GPL-3.0; Python 3.12 embeddable, PSF; Win32 / GDI+).
+- Project code and docs: **GNU GPL v3.0-only** ([`LICENSE`](LICENSE)); third-party components keep their own licenses ([`NOTICE.txt`](NOTICE.txt)).
+
+Launcher compatibility matrix and auto-detection details: [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md). For every config key, log message, profile detail and source-build command, see the full Chinese technical manual [`docs/MANUAL.zh-Hans.md`](docs/MANUAL.zh-Hans.md).
+
+> Unofficial single-player text-replacement mod, not affiliated with or endorsed by Rockstar Games or Take-Two Interactive. Ships no game files and no anti-piracy bypass; do not use in multiplayer or anti-cheat environments.

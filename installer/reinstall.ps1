@@ -1,13 +1,15 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)][string]$RunnerPath,
-    [Parameter(Mandatory = $true)][string]$GamePath,
+    [string]$RunnerPath,
+    [string]$GamePath,
     [string]$LoaderDirectory = 'plugins',
+    [string]$SearchRoot,
     [string]$BackupDirectory,
     [switch]$Execute
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'discover.ps1')
 $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $packageRoot = Split-Path -Parent $scriptRoot
 $releaseAsi = Join-Path $packageRoot 'GtaNativeSub.asi'
@@ -35,7 +37,30 @@ foreach ($relative in $required) {
 if (-not (Test-Path -LiteralPath $audioProbe -PathType Leaf)) {
     throw 'Refusing to remove the old install because the new package is incomplete: GtaSub.asi'
 }
-$game = (Resolve-Path -LiteralPath $GamePath).Path
+$profileSpec = Get-NsrProfileSpec (Join-Path $payload 'profiles/game_scarlett_master_6AF783D4.ini')
+if (-not $RunnerPath -or -not $GamePath) {
+    $candidates = Find-NsrRunnerCandidates $SearchRoot
+    if ($RunnerPath) {
+        $candidates = @($candidates | Where-Object { $_.RunnerPath -ieq (Resolve-Path -LiteralPath $RunnerPath).Path })
+    }
+    foreach ($candidate in $candidates) {
+        $foundExe = Find-NsrGameExe $GamePath $candidate.RunnerPath $profileSpec
+        if ($foundExe) {
+            $RunnerPath = $candidate.RunnerPath
+            $GamePath = $foundExe
+            if (-not $PSBoundParameters.ContainsKey('LoaderDirectory')) {
+                $LoaderDirectory = $candidate.LoaderPath
+            }
+            Write-Host "Auto-detected runner: $RunnerPath"
+            Write-Host "Auto-detected game:   $foundExe"
+            break
+        }
+    }
+}
+if (-not $RunnerPath -or -not $GamePath) {
+    throw 'Could not auto-detect runner and game image. Pass -RunnerPath, -GamePath and optionally -LoaderDirectory.'
+}
+$game = if (Test-Path -LiteralPath $GamePath -PathType Leaf) { (Resolve-Path -LiteralPath $GamePath).Path } else { (Resolve-Path -LiteralPath $GamePath).Path }
 $runner = (Resolve-Path -LiteralPath $RunnerPath).Path
 $loader = if ([System.IO.Path]::IsPathRooted($LoaderDirectory)) {
     $LoaderDirectory
