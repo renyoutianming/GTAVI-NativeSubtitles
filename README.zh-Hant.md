@@ -32,7 +32,7 @@
 
 ## 安裝步驟
 
-1. 到 [GitHub Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) 下載 `GtaNativeSub-0.5.2-scarlett-6AF783D4.zip` 並解壓（SHA256：`23480088df226543cdd37b969f8d379a442f4600e759b5d14222e0aac35e271a`）。
+1. 到 [GitHub Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) 下載 `GtaNativeSub-0.5.2-scarlett-6AF783D4.zip` 並解壓（SHA256：`4ea203100c287c63e13fbd907325bf22cb68c6db6ebd58d990e3d792ee3ab7c7`）。
 2. **按兩下解壓資料夾裡的 `安裝.bat`（或 `Install.bat`）**。安裝精靈依系統語言顯示（簡體／繁體中文、英文、日文、韓文、俄文、西班牙文、葡萄牙文、法文、德文、義大利文、波蘭文），會自動尋找：
 
    - **遊戲目錄**：執行中的程序、Windows 最近執行記錄、各啟動器的設定檔（例如 VODKA 的 `launcher-config.json`）、捷徑、Steam／Epic／Rockstar 遊戲庫、常見資料夾名稱，以及限時的全碟搜尋；

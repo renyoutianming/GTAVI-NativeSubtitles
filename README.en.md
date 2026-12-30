@@ -32,7 +32,7 @@ A Simplified Chinese localisation mod for the **unofficial PC port of GTA VI**. 
 
 ## Installation
 
-1. Download `GtaNativeSub-0.5.2-scarlett-6AF783D4.zip` from [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) and extract it (SHA256: `23480088df226543cdd37b969f8d379a442f4600e759b5d14222e0aac35e271a`).
+1. Download `GtaNativeSub-0.5.2-scarlett-6AF783D4.zip` from [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) and extract it (SHA256: `4ea203100c287c63e13fbd907325bf22cb68c6db6ebd58d990e3d792ee3ab7c7`).
 2. **Double-click `Install.bat`** in the extracted folder. The setup wizard speaks your Windows language (Simplified / Traditional Chinese, English, Japanese, Korean, Russian, Spanish, Portuguese, French, German, Italian, Polish) and looks for:
 
    - **The game folder**: running processes, Windows recent-program lists, launcher configuration files (for example VODKA's `launcher-config.json`), shortcuts, Steam / Epic / Rockstar libraries, common folder names and a time-limited disk search;

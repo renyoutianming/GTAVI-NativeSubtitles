@@ -32,7 +32,7 @@
 
 ## 설치 단계
 
-1. [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest)에서 `GtaNativeSub-0.5.2-scarlett-6AF783D4.zip`을 받아 압축을 풉니다(SHA256: `23480088df226543cdd37b969f8d379a442f4600e759b5d14222e0aac35e271a`).
+1. [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest)에서 `GtaNativeSub-0.5.2-scarlett-6AF783D4.zip`을 받아 압축을 풉니다(SHA256: `4ea203100c287c63e13fbd907325bf22cb68c6db6ebd58d990e3d792ee3ab7c7`).
 2. **압축을 푼 폴더의 `Install.bat`을 두 번 클릭합니다.** 설치 마법사는 Windows 언어로 표시되며(중국어 간체/번체, 영어, 일본어, 한국어, 러시아어, 스페인어, 포르투갈어, 프랑스어, 독일어, 이탈리아어, 폴란드어) 다음을 자동으로 찾습니다.
 
    - **게임 폴더**: 실행 중인 프로세스, Windows 최근 실행 기록, 각 런처의 설정 파일(예: VODKA의 `launcher-config.json`), 바로 가기, Steam/Epic/Rockstar 라이브러리, 흔한 폴더 이름, 시간 제한이 있는 전체 디스크 검색;

@@ -335,12 +335,14 @@ function Save-UpdDownload($Client, $Release) {
         throw (New-Object System.Net.WebException($_.Exception.Message, $_.Exception))
     }
     $response.Dispose()
-    if ($Release.Size -gt 0 -and (Get-Item -LiteralPath $part).Length -ne $Release.Size) {
+    $sizeOk = ($Release.Size -le 0) -or ((Get-Item -LiteralPath $part).Length -eq $Release.Size)
+    $digestOk = (-not $Release.Digest) -or ((Get-UpdSha256 $part) -eq $Release.Digest)
+    if (-not ($sizeOk -and $digestOk)) {
         Remove-Item -LiteralPath $part -Force
-        throw (T 'upd_verify_fail')
-    }
-    if ($Release.Digest -and (Get-UpdSha256 $part) -ne $Release.Digest) {
-        Remove-Item -LiteralPath $part -Force
+        if ($appending) {
+            # The resumed bytes did not add up (stale or damaged .part): start over once.
+            return (Save-UpdDownload $Client $Release)
+        }
         throw (T 'upd_verify_fail')
     }
     Move-Item -LiteralPath $part -Destination $target -Force

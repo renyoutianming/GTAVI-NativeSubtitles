@@ -32,7 +32,7 @@
 
 ## Порядок установки
 
-1. Скачайте `GtaNativeSub-0.5.2-scarlett-6AF783D4.zip` на странице [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) и распакуйте (SHA256: `23480088df226543cdd37b969f8d379a442f4600e759b5d14222e0aac35e271a`).
+1. Скачайте `GtaNativeSub-0.5.2-scarlett-6AF783D4.zip` на странице [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) и распакуйте (SHA256: `4ea203100c287c63e13fbd907325bf22cb68c6db6ebd58d990e3d792ee3ab7c7`).
 2. **Дважды щёлкните `Install.bat` в распакованной папке.** Мастер установки отображается на языке Windows (китайский упрощённый/традиционный, английский, японский, корейский, русский, испанский, португальский, французский, немецкий, итальянский, польский) и автоматически ищет:
 
    - **папку игры**: по запущенным процессам, списку недавних программ Windows, файлам конфигурации лаунчеров (например, `launcher-config.json` у VODKA), ярлыкам, библиотекам Steam/Epic/Rockstar, типичным именам папок и по ограниченному по времени поиску по дискам;
