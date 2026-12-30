@@ -43,6 +43,7 @@ Copy-Item -Path "$repo/installer/*.bat" -Destination "$package/installer/"
 # Audio caption bridge: portable Python runtime, worker + probe modules and the packed cue data.
 Copy-Item -Path "$repo/runtime/*" -Destination "$package/GtaNativeSub/runtime/" -Recurse
 Copy-Item -LiteralPath "$repo/tools/native_subtitles_worker.py" -Destination "$package/GtaNativeSub/tools/native_subtitles_worker.py"
+Copy-Item -LiteralPath "$repo/tools/update_checker.py" -Destination "$package/GtaNativeSub/tools/update_checker.py"
 Copy-Item -Path "$repo/gamesub/*.py" -Destination "$package/GtaNativeSub/gamesub/"
 foreach ($name in $bridgeAssets) {
     Copy-Item -LiteralPath "$repo/worker_assets/$name" -Destination "$package/GtaNativeSub/worker_assets/$name"

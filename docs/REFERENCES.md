@@ -11,7 +11,7 @@ This document lists the libraries and system APIs GtaNativeSub **actually calls*
 | **GtaSub.asi**（AudioProbe v2） | [GtaSub-Native](https://github.com/k1447266100-alt/GtaSub-Native)，原样分发于 [`third_party/gtaSub/`](../third_party/gtaSub/) | GPL-3.0 | 随宿主加载，hook 游戏的语音/电台查询并写出 `AudioProbe.state / .speech / .lookups / .aim`；GtaNativeSub 的 Python worker 读取这些文件生成音频字幕。 |
 | **VISE 宿主 ABI** | 公共头 [`third_party/vise/vise.h`](../third_party/vise/vise.h)，ABI 1.8 | MIT（letilav0） | 插件通过 `VISE_*` 导出函数表获取宿主能力：`hooks`（字幕函数挂钩）、`keyboard`（面板按键）、`pause_menu`（暂停菜单入口）、`log` 等。宿主能力缺失时只降级界面，不影响文本替换；未使用宿主 `overlay_draw`。 |
 | **VISE / ViceHook 加载器** | Vodka、ViceHook、LARP（由用户安装） | 各自许可 | 加载 `GtaNativeSub.asi` 与 `GtaSub.asi`；本仓库不包含加载器本体。 |
-| **Python 3.12 embeddable runtime** | [`runtime/`](../runtime/)（仅发布包，仓库不跟踪） | PSF License（`runtime/LICENSE.txt`） | 便携解释器运行 `tools/native_subtitles_worker.py`，内含 `sqlite3` 模块读取 `worker_assets/gtasub_subs.pack.sqlite`、`catalog.vsc`、`probe_map.sqlite`。 |
+| **Python 3.12 embeddable runtime** | [`runtime/`](../runtime/)（仅发布包，仓库不跟踪） | PSF License（`runtime/LICENSE.txt`） | 便携解释器运行 `tools/native_subtitles_worker.py`（音频字幕 worker，内含 `sqlite3` 读取 `worker_assets/`）与 `tools/update_checker.py`（版本检查与两阶段更新器，使用标准库 `urllib.request` / `json` / `hashlib` / `zipfile` / `subprocess` / `struct` / `ctypes`）。 |
 | **译文库 `data/*.nsr`** | 发布包内 `data/zh-Hans.nsr`（约 275 MB，仓库不跟踪，可用 `tools/build_translation_map.py` 重新生成） | CC BY-SA 4.0（`LICENSE-TRANSLATIONS.md`） | 插件内存映射读取的二进制译文索引；支持精确、规范化、说话人变体与模糊匹配。 |
 
 ## 2. 编译期依赖 / Build-time dependencies
@@ -32,7 +32,8 @@ This document lists the libraries and system APIs GtaNativeSub **actually calls*
 | GDI+（`GdiplusStartup`、`Graphics` / `GraphicsPath`、`LinearGradientBrush`、圆角矩形与渐变画刷、`Font` / `DrawString`、描边 `Pen`） | 自绘设置面板与原生风格音频字幕（粗体、粗描边、柔和阴影、无背景条，`src/overlay.cpp`）。 |
 | 分层窗口 `UpdateLayeredWindow` / `CreateWindowExW`（`WS_EX_LAYERED` / `WS_EX_TRANSPARENT` / `WS_EX_TOPMOST` / `WS_EX_NOACTIVATE` / `WS_EX_TOOLWINDOW`） | 透明点击穿透的叠加窗口承载 GDI+ 绘制，不抢焦点。 |
 | Win32 文件/内存映射（`CreateFileW`、`CreateFileMappingW`、`MapViewOfFile`） | 读取约 275 MB 的 `.nsr` 译文库、profile 与 `AudioProbe.*` 状态文件。 |
-| `CreateProcessW` / `CreateJobObjectW` / `AssignProcessToJobObject` | 启动并管理随包 Python worker 进程：stdout/stderr 重定向到 `bridge_worker.log`，插件卸载或退出时结束工作进程。 |
+| `CreateProcessW` / `CreateJobObjectW` / `AssignProcessToJobObject` | 启动并管理随包 Python worker 进程：stdout/stderr 重定向到 `bridge_worker.log`，插件卸载或退出时结束工作进程；`src/update.cpp` 亦用 `CreateProcessW` + `WaitForSingleObject` 在后台线程调用 `tools/update_checker.py`。 |
+| `OpenProcess` / `GetExitCodeProcess`（更新器 Python `ctypes`） | 等待游戏进程退出后再安装已校验的更新包，避免覆盖正在使用的 `GtaNativeSub.asi` 与 `data\*.nsr`。 |
 | 线程与同步（`CreateThread`、`InitializeCriticalSection` / `EnterCriticalSection`、`Interlocked*`） | 初始化与设置面板画线程、日志与菜单互斥。 |
 | 导入库 `gdiplus.lib` / `user32.lib` / `gdi32.lib` | `#pragma comment(lib, ...)` 显式链接（`src/overlay.cpp`）；其余为 MSVC 默认的 `kernel32.lib` 等系统导入库。 |
 
@@ -41,7 +42,8 @@ This document lists the libraries and system APIs GtaNativeSub **actually calls*
 | 项目 / 项目文档 | 参考内容 / What was referenced |
 | --- | --- |
 | [k1447266100-alt/GtaSub-Native](https://github.com/k1447266100-alt/GtaSub-Native) | ASI 加载方式、`AudioProbe` 文件格式（`.state/.speech/.lookups/.aim`）与音频字幕的整体思路；其 `GtaSub.asi` 被原样复用为探针（旧 `GtaSubNative.exe` 悬浮层不包含）。 |
-| [liusihang/Veyra-LocalizationPlus](https://github.com/liusihang/Veyra-LocalizationPlus)、[liusihang/GTAVI-LocalizationPlus-Translations](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations) | 简体中文译文数据来源（提交 `f2023929`，打包修订 `2026.12.27-f2023929`）；本项目用 `tools/build_translation_map.py` 生成 `.nsr` 索引，并用同一来源派生 `worker_assets` 的字幕 cue 数据。 |
+| [liusihang/Veyra-LocalizationPlus](https://github.com/liusihang/Veyra-LocalizationPlus)、[liusihang/GTAVI-LocalizationPlus-Translations](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations) | 简体中文译文数据来源（提交 `f2023929`，打包修订 `2026.12.27-f2023929`）；本项目用 `tools/build_translation_map.py` 生成 `.nsr` 索引，并用同一来源派生 `worker_assets` 的字幕 cue 数据。0.4.9 起「更新」页手动查询该仓库 `releases/latest` 对比译文版本，并由用户确认后获取 `pack.<locale>.zip` 重建索引。 |
+| [renyoutianming/GTAVI-NativeSubtitles](https://github.com/renyoutianming/GTAVI-NativeSubtitles) Releases API | 0.4.9 起「更新」页手动查询本仓库 `releases/latest`，对比 `NOTICE.txt` 版本与资产 SHA256 digest，由用户确认后下载。 |
 | [TsudaKageyu/minhook](https://github.com/TsudaKageyu/minhook) | hook 库源码与许可（BSD 2-Clause）。 |
 | VISE 公共 ABI（letilav0） | `third_party/vise/vise.h` 定义的宿主能力表与版本规则。 |
 | Rockstar Games 原生字幕行为观察 | 原生对白字幕的字体/描边/说话人格式（`说话人: 文本`）作为自绘音频字幕的视觉基准；未使用任何游戏资源文件。 |
@@ -50,5 +52,5 @@ This document lists the libraries and system APIs GtaNativeSub **actually calls*
 
 - 未调用宿主 `overlay_draw`：0.4.1 起设置面板与音频字幕全部由插件自绘（GDI+ 分层窗口）。
 - 未链接、未捆绑任何游戏 DLL、游戏可执行文件或游戏资源；profile 仅包含静态分析得到的地址与校验信息。
-- 未使用外部网络请求：译文库切换只在本地 `data/*.nsr` 之间进行，不联网下载。
+- 无后台联网或自动更新：译文库热切换只在本地 `data/*.nsr` 之间进行；0.4.9 起只有玩家在「更新」页主动点击「立即检查更新」/「是，立即下载」时才请求 GitHub HTTPS（`api.github.com` 与 GitHub release 资产域名），并校验 SHA256。
 - 未包含 GtaSub-Native 的旧悬浮层（`GtaSubNative.exe`、`GameSub/`）。

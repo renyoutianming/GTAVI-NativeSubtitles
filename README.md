@@ -22,11 +22,17 @@
 
 0.4.6 起在 0.4.5 的分类体系上继续细化：**四个位置的大致范围可调**（`top_y` 顶部纵向位置、`bottom_y` 底部纵向位置、`side_y` 侧面垂直位置、`side_width` 侧面栏最大宽度、`side_inset` 侧面距屏幕边缘的留白，均为窗口宽高的百分比，设置面板「位置范围」分区实时调整）；**每个分类拥有独立的显示开关、位置、字号与三色**（`show_<类别>`、`pos_<类别>`、`scale_<类别>`、`speaker_color_<类别>`、`text_color_<类别>`、`outline_color_<类别>`），在 设置面板的分类列表按 Enter 进入该分类的详情页逐项调整，不同分类互不影响；**设置面板语言随字幕库语言自适应**（`locale=zh-Hans` 显示简体中文，`en-US` 显示 English，另支持 zh-Hant / ja / ko / ru / es / pt / fr / de / it / pl，未知语言回退英文），也可用 `menu_language` 手动指定或保留 `auto` 跟随字幕库。0.4.4/0.4.5 的全局 `caption_scale` / `speaker_color` / `text_color` / `outline_color` 仍作为缺省回退读取，首次保存后迁移为各分类键并移除旧键。
 
-0.4.7 起设置面板的默认快捷键改为 **F8**，并支持**自定义快捷键**：在「面板 → 菜单快捷键」行按 Enter 进入捕获（显示「按新键…」），再按任意可绑定按键即生效并写回 `menu_hotkey`（F1–F24、A–Z、0–9、小键盘、空格、Insert/Delete/Home/End/PageUp/PageDown 等；鼠标键、纯修饰键、方向键、Enter、Esc、Backspace、Tab 保留；Esc 取消捕获）。面板打开期间插件安装低层键盘钩子（`WH_KEYBOARD_LL`）**屏蔽会与面板冲突的按键**（见 0.4.8），修饰键与 Ctrl/Alt 组合（Alt+F4、Alt+Tab 等）以及游戏不在前台时照常放行，面板一关闭立即卸载钩子。显示语言与翻译语言分离：「显示语言」（`menu_language`）只决定面板文字（`auto` 跟随当前译文库，或手动 12 种），「翻译语言」行则在插件目录 `data\*.nsr` 的所有译文库之间循环选择，热切换当前生效的译文索引并把 `locale` / `database` 写回 `config.ini`，无需重启。
+0.4.7 起设置面板的默认快捷键改为 **F8**，并支持**自定义快捷键**：在「面板 → 菜单快捷键」行按 Enter 进入捕获（显示「按新键…」），再按任意可绑定按键即生效并写回 `menu_hotkey`（F1–F24、A–Z、0–9、小键盘、空格、Insert/Delete/Home/End/PageUp/PageDown 等；鼠标键、纯修饰键、方向键、Enter、Esc、Backspace、Tab 保留；Esc 取消捕获）。面板打开期间插件安装低层键盘钩子（`WH_KEYBOARD_LL`）**屏蔽会与面板冲突的按键**（见 0.4.9），修饰键与 Ctrl/Alt 组合（Alt+F4、Alt+Tab 等）以及游戏不在前台时照常放行，面板一关闭立即卸载钩子。显示语言与翻译语言分离：「显示语言」（`menu_language`）只决定面板文字（`auto` 跟随当前译文库，或手动 12 种），「翻译语言」行则在插件目录 `data\*.nsr` 的所有译文库之间循环选择，热切换当前生效的译文索引并把 `locale` / `database` 写回 `config.ini`，无需重启。
 
-0.4.8 起修复 0.4.7 的输入与面板问题并重整面板：**只吞面板自己用到的按键**（方向键、Enter、Esc、Backspace、Tab、当前快捷键；重绑快捷键时吞全部按键），WASD、打字等其余按键照常传给游戏；低层钩子不再把 `lparam` 指针当成按键重复标志，Enter 打开分类样式页、Esc/快捷键/「关闭面板」退出都恢复正常；按键重复改由真实的按住状态驱动并记录松开事件，**长按方向键连续调整时松手即停**。面板重整为四个短页面（**通用 / 分类 / 位置 / 面板**），用 Tab / Shift+Tab 切换，每页都能以 100% 比例完整显示而不再整体缩小；分类行一眼可见「位置 · 字号」，按 Enter 进入该分类的样式页即可调整**显示开关、位置、字号大小、说话人颜色、正文颜色、描边颜色**（这些设置全部保留，没有被移除）；Esc 在样式页返回分类列表，在主页面关闭面板，暂停菜单进入时会正确退回暂停菜单条目。
+0.4.8 起修复 0.4.7 的输入与面板问题并重整面板：**只吞面板自己用到的按键**（方向键、Enter、Esc、Backspace、Tab、当前快捷键；重绑快捷键时吞全部按键），WASD、打字等其余按键照常传给游戏；低层钩子不再把 `lparam` 指针当成按键重复标志，Enter 打开分类样式页、Esc/快捷键/「关闭面板」退出都恢复正常；按键重复改由真实的按住状态驱动并记录松开事件，**长按方向键连续调整时松手即停**。面板重整为五个短页面（**通用 / 分类 / 位置 / 面板 / 更新**），用 Tab / Shift+Tab 切换，每页都能以 100% 比例完整显示而不再整体缩小；分类行一眼可见「位置 · 字号」，按 Enter 进入该分类的样式页即可调整**显示开关、位置、字号大小、说话人颜色、正文颜色、描边颜色**（这些设置全部保留，没有被移除）；Esc 在样式页返回分类列表，在主页面关闭面板，暂停菜单进入时会正确退回暂停菜单条目。
 
-> 当前版本 **0.4.8**。附带一个已静态核验的构建 profile（`game_scarlett_master.exe`，PE 时间戳 `0x6AF783D4`），是否可用取决于你的游戏构建与所装加载器。
+0.4.9 起在游戏内设置面板新增第 5 个页签 **更新**，可以**检查本 Mod 与翻译库的版本并选择是否更新**：
+- 「立即检查更新」同时查询本仓库的 GitHub Releases（`renyoutianming/GTAVI-NativeSubtitles/releases/latest`）与译文上游 **LocalizationPlus** 的 Releases（`liusihang/GTAVI-LocalizationPlus-Translations/releases/latest`），分别与本地 `NOTICE.txt` 版本和 `data\*.nsr` 元数据内记录的 `source_commit` / `subtitle_revision` 对比，并在面板内显示「本地 → 远端」。
+- 「更新本 Mod」「更新翻译库」只有在检测到新版本时才可进入 **是 / 否 确认页**（Esc 取消），不会自动下载或覆盖任何文件。
+- 选择「是」后由随包 Python 运行时下载对应 release 资产并校验 **SHA256**；为不破坏正在运行的游戏，资产先暂存到 `GtaNativeSub\updates\downloads`，同时写入 `pending.json`、`apply_update.bat` 与后台等待进程，**等游戏退出后自动安装**（旧文件备份到 `updates\backup`，用户 `config.ini` 原样保留）。翻译库更新会从上游 `pack.<locale>.zip` 用 `tools\build_translation_map.py` 重建 `data\<locale>.nsr`（zh-Hans 同时重建 `worker_assets\gtasub_subs.pack.sqlite`）。
+- 不会在启动游戏时自动联网；离线或 GitHub 不可达时只在「更新状态」行提示错误，已安装文件保持不变。
+
+> 当前版本 **0.4.9**。附带一个已静态核验的构建 profile（`game_scarlett_master.exe`，PE 时间戳 `0x6AF783D4`），是否可用取决于你的游戏构建与所装加载器。
 
 ## 演示
 
@@ -35,8 +41,10 @@
 | <img src="docs/images/demo-overlay-captions.png" width="440" alt="自绘音频字幕示意：顶部电台、左右侧面警用无线电、底部原生对白字幕"> | <img src="docs/images/panel-general.png" width="440" alt="设置面板通用页（简体中文）"> |
 | **分类页**：六个分类的开关与「位置 · 字号」摘要 | **分类样式页**：显示开关、位置、字号、说话人/正文/描边三色 |
 | <img src="docs/images/panel-categories.png" width="440" alt="设置面板分类页"> | <img src="docs/images/panel-style.png" width="440" alt="分类样式页（英文界面）"> |
+| **更新页**：同时显示本 Mod 与翻译库版本、检查按钮与状态行 | **更新确认页**：是 / 否，明确由用户决定是否下载 |
+| <img src="docs/images/panel-update.png" width="440" alt="设置面板更新页"> | <img src="docs/images/panel-update-confirm.png" width="440" alt="更新确认页"> |
 
-> 以上为演示图，由插件自身的渲染代码（`src/overlay.cpp`）在离线预览程序中生成，使用模拟的游戏画面与示例译文，**不是实机游戏截图**；徽章版本 0.4.8，界面分别展示简体中文与英文（`menu_language` 支持 12 种语言）。
+> 以上为演示图，由插件自身的渲染代码（`src/overlay.cpp`）在离线预览程序中生成，使用模拟的游戏画面与示例译文，**不是实机游戏截图**；徽章版本 0.4.9，界面分别展示简体中文与英文（`menu_language` 支持 12 种语言）。
 
 ## 翻译来源
 
@@ -55,10 +63,25 @@
 
 ---
 
+## 检查更新
+
+在游戏内按 F8 → Tab 切到「更新」页，按 Enter 执行「立即检查更新」。检查结果与更新流程如下：
+
+| 检查对象 | 本地版本来源 | 远端版本来源 | 更新内容 |
+| --- | --- | --- | --- |
+| 本 Mod | `GtaNativeSub\NOTICE.txt` 首行版本 + 面板徽章 | 本仓库 `releases/latest` 的 tag 与 `.zip` 资产（含 SHA256 digest） | 替换 `GtaNativeSub.asi` 与随包 payload，保留用户 `config.ini` |
+| 翻译库 | 当前 `data\<locale>.nsr` 头部的 `source_commit` / `subtitle_revision` | LocalizationPlus `releases/latest` 的 tag 与 `pack.<locale>.zip`（含 SHA256 digest） | 重建 `data\<locale>.nsr`；zh-Hans 另重建 `worker_assets\gtasub_subs.pack.sqlite` |
+
+- **必须手动确认**：「更新本 Mod」/「更新翻译库」在检测到新版本时才会打开「是，立即下载 / 否，取消」确认页，Esc 或「否」直接取消。
+- **安全安装**：下载只接受 GitHub HTTPS 域名并校验资产 SHA256；游戏运行中不会覆盖 `GtaNativeSub.asi` 或 `data\*.nsr`，而是暂存到 `updates\downloads` 并等待游戏进程退出后自动替换，旧文件备份在 `updates\backup`，`updates\applied.log` 记录结果。也可在游戏关闭后手动运行 `GtaNativeSub\updates\apply_update.bat`。
+- **译文归属**：翻译内容仍来自 [LocalizationPlus](#翻译来源)（CC BY-SA 4.0，署名 LocalizationPlus translation contributors），本功能只负责检查与获取上游发布包，不改写译文。
+- **离线行为**：不自动联网；网络失败时状态行显示「无法连接更新服务器」及简短原因，不影响字幕替换与音频字幕桥。
+
 ## 目录
 
 - [演示](#演示)
 - [翻译来源](#翻译来源)
+- [检查更新](#检查更新)
 - [特性](#特性)
 - [环境要求](#环境要求)
 - [安装](#安装)
@@ -118,7 +141,7 @@
 发布包解压后的结构：
 
 ```text
-GtaNativeSub-0.4.8-scarlett-6AF783D4/
+GtaNativeSub-0.4.9-scarlett-6AF783D4/
   GtaNativeSub.asi
   GtaSub.asi            音频探针（AudioProbe，原样分发）
   GtaNativeSub\
@@ -208,11 +231,11 @@ installer\安装.bat -RunnerPath "C:\path\to\runner" -GamePath "D:\Games\GTAVI"
 
 | 按键 | 作用 |
 | --- | --- |
-| Tab / Shift+Tab | 在四个页面间切换：通用 → 分类 → 位置 → 面板（每页记住上次光标位置） |
+| Tab / Shift+Tab | 在五个页面间切换：通用 → 分类 → 位置 → 面板 → 更新（每页记住上次光标位置） |
 | ↑ / ↓ | 在当前页面选择条目（循环） |
 | ← / → | 调整数值、切换开关；在分类行上循环切换位置（底部原生 / 顶部 / 左侧 / 右侧）；在分类样式页调整位置、字号与三种颜色。按住不放会连续调整，**松手立即停止** |
 | Enter | 确认 / 执行；在分类行上打开该分类的样式页（显示开关 / 位置 / 字号 / 三色）；样式页的「返回分类列表」回到分类页；在快捷键行开始捕获；维护项直接执行 |
-| Esc、Backspace | 在分类样式页：返回分类列表；在快捷键捕获中：取消捕获（面板保持打开）；在任意主页面：关闭面板并释放按键 |
+| Esc、Backspace | 在分类样式页：返回分类列表；在更新确认页：取消更新并返回更新页；在快捷键捕获中：取消捕获（面板保持打开）；在任意主页面：关闭面板并释放按键 |
 | 当前快捷键（默认 F8） | 开关面板；面板关闭时按下立即打开（旧默认键 F9 不再响应） |
 
 | 页面 | 条目 | 对应配置 | 说明 |
@@ -236,8 +259,12 @@ installer\安装.bat -RunnerPath "C:\path\to\runner" -GamePath "D:\Games\GTAVI"
 | 面板 | 重新加载词库 | — | 重新读取当前 `database` 指向的译文库，换词库文件后不必重启 |
 | 面板 | 恢复默认设置 | — | 恢复默认值（保留当前译文库 `locale` / `database`）并写回配置 |
 | 面板 | 关闭菜单 | — | 等同 Esc，关闭面板并释放按键 |
+| 更新 | 立即检查更新 | — | 同时查询本 Mod 与翻译库的最新 Release 版本并显示结果（需联网，不自动执行） |
+| 更新 | 更新本 Mod | — | 显示 `本地 → 远端`；有新版本时按 Enter 打开「是 / 否」确认页，确认后下载并校验 SHA256，退出游戏后自动安装 |
+| 更新 | 更新翻译库 | — | 显示 `本地 revision → 远端 tag`；确认后下载上游 `pack.<locale>.zip`、校验并重建 `.nsr`，退出游戏后自动安装 |
+| 更新 | 更新状态 | — | 显示检查时间、正在检查/下载、已下载待安装或离线错误 |
 
-面板由插件自绘（深色圆角卡片，`GtaNativeSub\overlay.cpp`，GDI+ 分层窗口），标题右侧显示版本徽章；顶部依次为加载器/构建标识、hook 状态与词库记录数、音频桥状态行（worker PID、当前模式与叠加/原生/隐藏/失败计数）、四个页面标签（当前页高亮，右侧有 `Tab` 提示）与底部按键提示；配置或 profile 出错时直接显示原因。面板拆成四个短页面后每一页都能以 100% 比例完整显示，不再因条目过多被整体缩小。面板文字语言由 `menu_language` 决定：默认 `auto` 时跟随当前生效译文库的 `locale`（例如 `zh-Hans` 显示简体中文、`zh-Hant` 繁体中文、`en-US` English、`ja-JP` 日本語），支持 12 种语言（zh-Hans / zh-Hant / en / ja / ko / ru / es / pt / fr / de / it / pl），未知 `locale` 回退英文。「显示语言」只改变面板文字；「翻译语言」切换的是译文库本身（`locale` / `database`），两者互不影响：`menu_language=auto` 时切换译文库，面板语言会随之变成新库的语言，若已手动固定显示语言则保持不变。
+面板由插件自绘（深色圆角卡片，`GtaNativeSub\overlay.cpp`，GDI+ 分层窗口），标题右侧显示版本徽章；顶部依次为加载器/构建标识、hook 状态与词库记录数、音频桥状态行（worker PID、当前模式与叠加/原生/隐藏/失败计数）、五个页面标签（当前页高亮，右侧有 `Tab` 提示）与底部按键提示；配置或 profile 出错时直接显示原因。面板拆成五个短页面后每一页都能以 100% 比例完整显示，不再因条目过多被整体缩小。面板文字语言由 `menu_language` 决定：默认 `auto` 时跟随当前生效译文库的 `locale`（例如 `zh-Hans` 显示简体中文、`zh-Hant` 繁体中文、`en-US` English、`ja-JP` 日本語），支持 12 种语言（zh-Hans / zh-Hant / en / ja / ko / ru / es / pt / fr / de / it / pl），未知 `locale` 回退英文。「显示语言」只改变面板文字；「翻译语言」切换的是译文库本身（`locale` / `database`），两者互不影响：`menu_language=auto` 时切换译文库，面板语言会随之变成新库的语言，若已手动固定显示语言则保持不变。
 
 面板快捷键默认 **F8**，在「面板 → 菜单快捷键」按 Enter 后按新键即可更改（Esc 取消，方向键 / Enter / Esc / Backspace / Tab / 纯修饰键 / 鼠标键等保留），新键立即生效并写回 `menu_hotkey`，旧键随即失效。面板打开期间插件安装低层键盘钩子（`WH_KEYBOARD_LL`）把发往游戏窗口的按键先交给面板：**只吞面板自己会响应的键**——方向键、Enter、Esc、Backspace、Tab、当前快捷键，以及重绑快捷键捕获期间的任意按键（避免候选键和保留键漏进游戏）；WASD、字母、空格等其余按键照常传给游戏。修饰键与 Ctrl/Alt 组合（Alt+F4、Alt+Tab、Ctrl+… 快捷键）以及游戏窗口不在前台时照常放行；只有按下被吞掉的键，其松开事件才会一并吞掉；面板关闭（或插件卸载）时立即卸载钩子。按键重复由真实的按住状态计算（而不是消息位），松手即清空按住状态，因此长按方向键调整时不会在松手后继续。若钩子安装失败（例如被安全软件拦截），按键会照常传给游戏，面板功能不受影响但可能仍会与游戏冲突，此时建议改为从暂停菜单进入。
 
@@ -340,7 +367,7 @@ outline_color_police_report=#000000
 
 | 日志 | 含义 |
 | --- | --- |
-| `GtaNativeSub 0.4.8 loader=VISE ...` | 插件已加载，记录镜像基址、大小、时间戳 |
+| `GtaNativeSub 0.4.9 loader=VISE ...` | 插件已加载，记录镜像基址、大小、时间戳 |
 | `profile=... kind=subtitle_add ...` | 选中哪个 profile、hook 类型、RVA、编码 |
 | `translation map loaded: records=...` | 译文库加载成功及记录数 |
 | `native subtitle hook installed` | hook 安装成功 |
@@ -407,15 +434,16 @@ outline_color_police_report=#000000
 src/
   plugin.cpp      加载器入口、hook 安装、字幕文本替换、工作线程、音频桥接入
   bridge.cpp      启动便携 Python worker、tail caption_queue.jsonl、解析游戏字幕管理器并调用原始 subtitle_add
-  menu.cpp        游戏内设置面板模型（四个页签：通用/分类/位置/面板 + 分类样式页）、快捷键捕获与当前热键、译文库选择、暂停菜单入口（界面由 overlay 自绘）
+  menu.cpp        游戏内设置面板模型（五个页签：通用/分类/位置/面板/更新 + 分类样式页与更新确认页）、快捷键捕获与当前热键、译文库选择、暂停菜单入口（界面由 overlay 自绘）
   i18n.h/.cpp     12 种语言的菜单文案，按字幕库 locale 自动选择
   overlay.h/.cpp  GDI+ 分层窗口：设置面板、按分类位置自绘的音频字幕（底部/顶部/左右窄栏，多位置并行显示）、测试诊断接口
   config.cpp      配置读写、profile 选择与校验、快捷键名解析、data\*.nsr 译文库发现
   text_index.cpp  NSR 译文索引（精确/规范化/说话人/模糊匹配）
+  update.h/.cpp   GitHub Releases 版本检查与下载器桥接（独立线程调用更新脚本，不阻塞游戏）
 gamesub/          音频探针解析模块（probe_speech / probe_music / probe_catalog / probe_state）
 runtime/          便携 Python 3.12 运行时（含 sqlite3，随包分发）
 worker_assets/    字幕包 gtasub_subs.pack.sqlite、catalog.vsc、probe_map.sqlite、radio_stations.json（不入库，随包分发）
-tools/            native_subtitles_worker.py（音频字幕 worker）、inspect_game.py、build_translation_map.py、build_full_pack.py
+tools/            native_subtitles_worker.py（音频字幕 worker）、update_checker.py（版本检查与两阶段更新器）、inspect_game.py、build_translation_map.py、build_full_pack.py
 data/             译文库（zh-Hans.nsr，不入库，见译文库一节）
 profiles/         每个游戏构建一个 .ini（身份 + 函数 RVA + 首字节 + 调用方）
 tests/
@@ -424,6 +452,7 @@ tests/
   test_bridge.py          音频 worker 端到端测试（music/radio/npc/police/dispatch 与说话人标签）
   test_installer.ps1      安装/卸载/重装夹具测试（临时目录，不碰真实游戏）
   test_build_translation_map.py  译文库构建测试
+  test_update_checker.py         版本检查、SHA256 校验、下载与两阶段安装单元测试（离线）
 installer/        install / uninstall / reinstall / package 脚本与 bat 包装
 third_party/      MinHook、VISE 公共头文件、gtaSub（AudioProbe 探针 GtaSub.asi）
 ```
@@ -467,7 +496,7 @@ manager_slot_rva=0x0AB83DC8     ; 全局槽 *(uint64_t*)，getter 为空时的�
 | `test_integration.exe`（默认） | VISE 加载、hook 安装、命中替换、未命中回退 |
 | `--bad-profile` | 构建不匹配时拒绝挂钩且不改动原文 |
 | `--subtitle-add` | 字幕入队函数第三参数替换与回退 |
-| `--menu` | F8 打开自绘面板（F9 不再打开；中文文案，徽章 0.4.8，四个页面标签「通用\|分类\|位置\|面板」）；打开时输入捕获已生效、关闭后释放；**吞键策略**（面板打开时方向键/Enter/Esc/Backspace/Tab/F8 吞掉，WASD/K/空格/F1 放行；捕获新快捷键时任意键都吞；关闭后不吞）；**按键松开即停**（按住 → 重复 → 抬起后继续发送带 REPEAT 的过期事件也不改变数值，`held=` 状态跟踪）；Tab / Shift+Tab 切页并记住各页光标；通用页开关实时生效；位置页五项范围调整（`top_y/bottom_y/side_y/side_width/side_inset`）；分类页摘要「位置 · 字号」与 ←→ 位置切换，Enter 进入样式页（显示开关、位置、字号、说话人/正文/描边颜色）实时生效并回写 `config.ini`、不影响其他分类，Esc 从样式页只返回分类列表，返回行同样可用，配置回写保留注释/未知键；面板页显示语言循环、翻译语言切换 en-US / zh-Hans（译文索引、实际文本、`locale`/`database` 与自动面板语言同步）、快捷键捕获（保留键含 Tab 被忽略、捕获中全吞、Esc 取消、改绑 `K` 后吞键策略跟随、F8 失效而 `K` 开关面板、再改回 `F8` 并写回）；重新加载、恢复默认设置、关闭面板行；暂停菜单进入与 Esc 退出、关闭后停止显示 |
+| `--menu` | F8 打开自绘面板（F9 不再打开；中文文案，徽章 0.4.9，五个页面标签「通用\|分类\|位置\|面板\|更新」）；打开时输入捕获已生效、关闭后释放；**吞键策略**（面板打开时方向键/Enter/Esc/Backspace/Tab/F8 吞掉，WASD/K/空格/F1 放行；捕获新快捷键时任意键都吞；关闭后不吞）；**按键松开即停**（按住 → 重复 → 抬起后继续发送带 REPEAT 的过期事件也不改变数值，`held=` 状态跟踪）；Tab / Shift+Tab 切页并记住各页光标；通用页开关实时生效；位置页五项范围调整（`top_y/bottom_y/side_y/side_width/side_inset`）；分类页摘要「位置 · 字号」与 ←→ 位置切换，Enter 进入样式页（显示开关、位置、字号、说话人/正文/描边颜色）实时生效并回写 `config.ini`、不影响其他分类，Esc 从样式页只返回分类列表，返回行同样可用，配置回写保留注释/未知键；面板页显示语言循环、翻译语言切换 en-US / zh-Hans（译文索引、实际文本、`locale`/`database` 与自动面板语言同步）、快捷键捕获（保留键含 Tab 被忽略、捕获中全吞、Esc 取消、改绑 `K` 后吞键策略跟随、F8 失效而 `K` 开关面板、再改回 `F8` 并写回）；重新加载、恢复默认设置、关闭面板行；暂停菜单进入与 Esc 退出、关闭后停止显示；**更新页与确认页**（注入模拟版本状态，断言 `本地 → 远端`、是/否确认页、Esc 取消、「是」触发下载器并回显离线状态） |
 | `--menu-en` | 字幕库 `locale=en-US` 时面板自动显示英文（标题、四个标签、通用/分类/位置/面板页文案、分类摘要 `Top · 100%`、底部提示，默认快捷键 F8、翻译语言显示 `English (en-US)`），分类样式页英文文案与色块，Esc 返回分类列表；手动切换显示语言为简体/繁體中文并回到 `auto` 后恢复英文，校验 `menu_language` 写回；再在「翻译语言」行把译文库切到 zh-Hans（面板随 `auto` 变中文、实际译文变中文、`locale/database` 写回）并切回 en-US |
 | `--bridge` | `caption_render=native` 且不调用真实 `subtitle_add` 模拟实机：桥接经 profile `[subtitle]` getter 解析假管理器，真实启动便携 Python worker，写入探针夹具后依次收到 music / radio / NPC / police 四类原生字幕，校验管理器、入队参数（含电台名 / `警员: ` 说话人前缀）与队列的 `speaker` 字段 |
 | `--no-manager` | 原生模式 + 管理器 getter/槽位均为空：worker 产出的 radio / music / dispatch 字幕被直接丢弃（`dropped caption (no native subtitle manager)`），不调用 `subtitle_add`、不绘制覆盖层字幕条，`bridge_worker.log` 正常生成 |
@@ -490,7 +519,8 @@ manager_slot_rva=0x0AB83DC8     ; 全局槽 *(uint64_t*)，getter 为空时的�
 
 ## 已知限制
 
-- **0.4.8 快捷键、按键吞噬与长按重复的实机表现待确认**：四页签、分类样式页、吞键策略（只吞面板用到的键、捕获时全吞）、松手即停、面板内改键与译文库热切换均通过集成测试（伪造 VISE 宿主）验证；真实游戏中钩子是否被其他软件拦截、与宿主自身快捷键的先后顺序取决于运行环境。`--no-manager` / `--overlay-caption` 等夹具测试中 `hook=1` 表示 `WH_KEYBOARD_LL` 安装成功。
+- **检查更新需要联网且为手动操作**：只在「更新」页按 Enter 才会请求 GitHub Releases API；更新包需等待游戏退出后安装（Windows 会锁定正在使用的 `GtaNativeSub.asi` 与 `.nsr`），翻译库重建约需额外磁盘空间与时间；首次更新前建议保留 `updates\backup` 中的备份。
+- **0.4.8 快捷键、按键吞噬与长按重复的实机表现待确认**：五页签、分类样式页、吞键策略（只吞面板用到的键、捕获时全吞）、松手即停、面板内改键与译文库热切换均通过集成测试（伪造 VISE 宿主）验证；真实游戏中钩子是否被其他软件拦截、与宿主自身快捷键的先后顺序取决于运行环境。`--no-manager` / `--overlay-caption` 等夹具测试中 `hook=1` 表示 `WH_KEYBOARD_LL` 安装成功。
 - **0.4.6 位置范围与分类样式的视觉表现待实机确认**：五项位置范围（`top_y/bottom_y/side_y/side_width/side_inset`）、每分类独立的开关/位置/字号/三色以及显示语言均已通过集成测试验证加载、实时生效与写回；默认底部 88%、顶部 7%、侧面中心 52%、侧面宽度上限 26%、边距 3%，若与实际画面观感不合可在 F8 面板「位置范围」与各分类详情页直接微调（无需重启）。
 - **分类与字幕包数据的对应**：当前字幕包（`worker_assets\gtasub_subs.pack.sqlite`）只产出 `radio` / `music` / `npc` / `police` 四种 `kind`，因此面板里「零英里：基地和军用无线电」（`military`）与「警务报道补充」（`police_report`）目前对应匹配 `kind=military/mile_zero/...` 与 `kind=police_report/...` 的字幕；现有探针数据未把这两类细分出来，它们的开关与位置设置已就绪，后续字幕包/DLC 若产出对应 `kind` 即可直接生效。
 - **原生对白字幕的位置/字号不可调**：可定制位置与配色的是音频字幕；游戏对白字幕仍由游戏自身排版，插件未改动其字体/位置。`overlay` 模式下音频字幕不再占用原生对白字幕行，因此不会再与对白重叠；`native` 模式仍与对白共用行队列（播放对白时可能顺延）。

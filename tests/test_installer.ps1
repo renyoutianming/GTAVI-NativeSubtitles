@@ -92,7 +92,7 @@ if (-not (Test-Path "$modsRunner/mods/GtaNativeSub/worker_assets/gtasub_subs.pac
 }
 if (Test-Path "$modsRunner/plugins/GtaNativeSub.asi") { throw 'Mods install leaked into plugins' }
 $manifest = Get-Content "$modsRunner/mods/GtaNativeSub/install.json" -Raw | ConvertFrom-Json
-if ($manifest.loader -notmatch 'ViceHook' -or $manifest.version -ne '0.4.8') {
+if ($manifest.loader -notmatch 'ViceHook' -or $manifest.version -ne '0.4.9') {
     throw "Mods install manifest is wrong: $($manifest.loader) / $($manifest.version)"
 }
 & "$package/installer/uninstall.ps1" -RunnerPath $modsRunner -LoaderDirectory 'mods' -Execute

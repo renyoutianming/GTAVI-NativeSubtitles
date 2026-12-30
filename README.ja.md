@@ -4,9 +4,22 @@
 
 『Grand Theft Auto VI』（Scarlett、`game_scarlett_master.exe`、PE タイムスタンプ `0x6AF783D4`）の**ネイティブ対話字幕**を、HUD を上から重ねるのではなくゲーム自身が描画するテキストごと翻訳に置き換える ASI プラグインです。
 
-現在のバージョン：**v0.4.8** → [リリースをダウンロード](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest)
+現在のバージョン：**v0.4.9** → [リリースをダウンロード](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest)
 
 > シングルプレイ専用のテキスト置換 MOD です。Rockstar Games / Take-Two Interactive とは無関係で、ゲーム本体やゲームリソースは含みません。マルチプレイやアンチチート環境では使用しないでください。
+
+## 更新の確認
+
+「更新」タブでは**手動で**本 Mod と翻訳データのバージョンを確認できます（起動時の自動通信はありません）。
+
+| 確認対象 | ローカル版 | リモート版 | 更新内容 |
+| --- | --- | --- | --- |
+| 本 Mod | `GtaNativeSub\NOTICE.txt` のバージョン | 本リポジトリの `releases/latest`（zip + SHA256） | `GtaNativeSub.asi` 等を差し替え、`config.ini` は保持 |
+| 翻訳データ | `data\<locale>.nsr` の `source_commit` / `subtitle_revision` | LocalizationPlus `releases/latest` の `pack.<locale>.zip` | `data\<locale>.nsr` を再生成（zh-Hans は音声字幕パックも再生成） |
+
+- Enter で「更新を確認」し、Mod と翻訳それぞれに「はい、ダウンロード / いいえ、キャンセル」の確認画面が出ます（Esc でキャンセル）。
+- ダウンロードは GitHub HTTPS のみ・SHA256 検証付き。ゲーム実行中はファイルを上書きせず `updates\downloads` に退避し、**ゲーム終了後に自動インストール**します（旧ファイルは `updates\backup` にバックアップ）。
+- 訳文は [LocalizationPlus](#翻訳元) のコミュニティ翻訳（CC BY-SA 4.0、署名 LocalizationPlus translation contributors）です。オフライン時は状態行にエラーを表示するだけで既存ファイルは変更しません。
 
 ## スクリーンショット
 
@@ -15,8 +28,10 @@
 | <img src="docs/images/demo-overlay-captions.png" width="440" alt="音声字幕の例：上部ラジオ、左右に警察無線、下部にネイティブ対話字幕"> | <img src="docs/images/panel-general.png" width="440" alt="設定パネル一般タブ（簡体字中国語）"> |
 | **カテゴリタブ**：6 分類のスイッチと「配置 · 文字サイズ」要約 | **スタイル画面**：表示・配置・文字サイズ・話者 / 本文 / 縁取りの 3 色 |
 | <img src="docs/images/panel-categories.png" width="440" alt="設定パネルのカテゴリタブ"> | <img src="docs/images/panel-style.png" width="440" alt="カテゴリのスタイル画面（英語 UI）"> |
+| **更新タブ**：両方のバージョン・確認ボタン・状態 | **確認画面**：ダウンロード前にはい / いいえを選択 |
+| <img src="docs/images/panel-update.png" width="440" alt="更新タブ"> | <img src="docs/images/panel-update-confirm.png" width="440" alt="更新確認画面"> |
 
-> これらはプラグイン自身の描画コード（`src/overlay.cpp`）をオフラインのプレビュー用ハーネスで実行し、模擬ゲーム画面とサンプル翻訳で生成した**デモ画像であり、実機のゲーム截图ではありません**。バッジは 0.4.8、UI は簡体字中国語と英語を表示（`menu_language` は 12 言語対応）。
+> これらはプラグイン自身の描画コード（`src/overlay.cpp`）をオフラインのプレビュー用ハーネスで実行し、模擬ゲーム画面とサンプル翻訳で生成した**デモ画像であり、実機のゲーム截图ではありません**。バッジは 0.4.9、UI は簡体字中国語と英語を表示（`menu_language` は 12 言語対応）。
 
 ## 翻訳元
 
@@ -67,7 +82,7 @@ VISE 互換のホスト（Vodka 系 runner の `plugins\`、または ViceHook /
 
 ## インストール
 
-[Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) から `GtaNativeSub-0.4.8-scarlett-6AF783D4.zip` を取得し、展開先で実行します。
+[Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) から `GtaNativeSub-0.4.9-scarlett-6AF783D4.zip` を取得し、展開先で実行します。
 
 ```powershell
 # まずドライラン：ローダー・ゲームビルド・パッケージ整合性を検証し、書き込み先を表示

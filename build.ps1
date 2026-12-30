@@ -82,6 +82,7 @@ function Invoke-Cl([string]$responseFile) {
             ('"' + (Join-Path $root 'src\i18n.cpp') + '"'),
             ('"' + (Join-Path $root 'src\text_index.cpp') + '"'),
             ('"' + (Join-Path $root 'src\config.cpp') + '"'),
+            ('"' + (Join-Path $root 'src\update.cpp') + '"'),
             ('"' + (Join-Path $minhook 'src\buffer.c') + '"'),
             ('"' + (Join-Path $minhook 'src\hook.c') + '"'),
             ('"' + (Join-Path $minhook 'src\trampoline.c') + '"'),

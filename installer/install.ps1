@@ -141,7 +141,7 @@ foreach ($item in $copies) {
     }
     $installed.Add($item.Relative.Replace('/', '\'))
 }
-$version = '0.4.8'
+$version = '0.4.9'
 $notice = Join-Path $payload 'NOTICE.txt'
 if (Test-Path -LiteralPath $notice) {
     $first = Get-Content -LiteralPath $notice -TotalCount 1

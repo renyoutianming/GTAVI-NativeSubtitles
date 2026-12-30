@@ -4,9 +4,22 @@
 
 *Grand Theft Auto VI*(Scarlett, `game_scarlett_master.exe`, PE 타임스탬프 `0x6AF783D4`)의 **네이티브 대사 자막**을 HUD를 위에 덧그리는 대신 게임이 직접 그리는 텍스트 자체를 번역으로 바꾸는 ASI 플러그인입니다.
 
-현재 버전: **v0.4.8** → [릴리스 다운로드](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest)
+현재 버전: **v0.4.9** → [릴리스 다운로드](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest)
 
 > 싱글 플레이 전용 텍스트 치환 모드입니다. Rockstar Games / Take-Two Interactive와 무관하며 게임 실행 파일이나 게임 리소스를 포함하지 않습니다. 멀티플레이·안티치트 환경에서는 사용하지 마세요.
+
+## 업데이트 확인
+
+**업데이트** 탭에서 본 Mod와 번역 데이터 버전을 **수동으로** 확인할 수 있습니다(시작 시 자동 접속 없음).
+
+| 확인 대상 | 로컬 버전 | 원격 버전 | 설치 내용 |
+| --- | --- | --- | --- |
+| 본 Mod | `GtaNativeSub\NOTICE.txt` 버전 | 이 저장소 `releases/latest`(zip + SHA256) | `GtaNativeSub.asi` 등 교체, 사용자 `config.ini` 유지 |
+| 번역 데이터 | `data\<locale>.nsr`의 `source_commit` / `subtitle_revision` | LocalizationPlus `releases/latest`의 `pack.<locale>.zip` | `data\<locale>.nsr` 재생성(zh-Hans는 오디오 자막 팩도 재생성) |
+
+- Enter로 «업데이트 확인»을 누르면 Mod와 번역 각각에 «예, 다운로드 / 아니요, 취소» 확인 화면이 표시됩니다(Esc 취소).
+- GitHub HTTPS만 허용하며 SHA256을 검증합니다. 게임 실행 중 파일을 덮어쓰지 않고 `updates\downloads`에 보관한 뒤 **게임 종료 후 자동 설치**합니다(기존 파일은 `updates\backup`에 백업).
+- 번역문은 [LocalizationPlus](#번역-출처) 커뮤니티 번역(CC BY-SA 4.0, 서명 LocalizationPlus translation contributors)입니다. 오프라인 오류는 상태 줄에만 표시되며 설치 파일은 그대로 유지됩니다.
 
 ## 스크린샷
 
@@ -15,8 +28,10 @@
 | <img src="docs/images/demo-overlay-captions.png" width="440" alt="오디오 자막 예시: 상단 라디오, 좌우 경찰 무전, 하단 네이티브 대사 자막"> | <img src="docs/images/panel-general.png" width="440" alt="설정 패널 일반 탭(중국어 간체)"> |
 | **분류 탭**: 6개 분류의 스위치와 "위치 · 글자 크기" 요약 | **스타일 화면**: 표시·위치·글자 크기·화자/본문/외곽선 3색 |
 | <img src="docs/images/panel-categories.png" width="440" alt="설정 패널 분류 탭"> | <img src="docs/images/panel-style.png" width="440" alt="분류 스타일 화면(영문 UI)"> |
+| **업데이트 탭**: 두 버전, 확인 버튼 및 상태 | **확인 화면**: 다운로드 전 예 / 아니요 선택 |
+| <img src="docs/images/panel-update.png" width="440" alt="업데이트 탭"> | <img src="docs/images/panel-update-confirm.png" width="440" alt="업데이트 확인 화면"> |
 
-> 위 이미지는 플러그인 자체 렌더링 코드(`src/overlay.cpp`)를 오프라인 미리보기 하네스에서 모의 게임 화면과 예시 번역으로 생성한 **데모 이미지이며 실제 게임 스크린샷이 아닙니다**. 배지 버전 0.4.8, UI는 중국어 간체와 영어로 표시됩니다(`menu_language`는 12개 언어 지원).
+> 위 이미지는 플러그인 자체 렌더링 코드(`src/overlay.cpp`)를 오프라인 미리보기 하네스에서 모의 게임 화면과 예시 번역으로 생성한 **데모 이미지이며 실제 게임 스크린샷이 아닙니다**. 배지 버전 0.4.9, UI는 중국어 간체와 영어로 표시됩니다(`menu_language`는 12개 언어 지원).
 
 ## 번역 출처
 
@@ -67,7 +82,7 @@ VISE 호환 호스트(Vodka 계열 러너의 `plugins\`, 또는 ViceHook / LARP�
 
 ## 설치
 
-[Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest)에서 `GtaNativeSub-0.4.8-scarlett-6AF783D4.zip`을 받아 압축을 푼 뒤 실행합니다.
+[Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest)에서 `GtaNativeSub-0.4.9-scarlett-6AF783D4.zip`을 받아 압축을 푼 뒤 실행합니다.
 
 ```powershell
 # 먼저 드라이런: 로더, 게임 빌드, 패키지 무결성을 검증하고 기록될 경로를 출력

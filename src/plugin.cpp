@@ -28,6 +28,7 @@
 #include "menu.h"
 #include "overlay.h"
 #include "text_index.h"
+#include "update.h"
 #include "vise.h"
 
 namespace {
@@ -492,7 +493,7 @@ DWORD WINAPI InitializationWorker(LPVOID parameter) {
     g_image_size = target.size;
     nsr::overlay::SetLog(&Log);
     nsr::overlay::SetLive(&g_live);
-    Log("GtaNativeSub 0.4.8 loader=%s base=%p image_size=%u timestamp=%08x build=%s",
+    Log("GtaNativeSub 0.4.9 loader=%s base=%p image_size=%u timestamp=%08x build=%s",
         g_vise_mode ? "VISE" : "ViceHook", reinterpret_cast<void*>(target.base), target.size,
         target.timestamp, target.build.empty() ? "<unknown>" : target.build.c_str());
 
@@ -606,8 +607,11 @@ DWORD WINAPI InitializationWorker(LPVOID parameter) {
     }
 
     uint64_t last_stats = GetTickCount64();
+    uint64_t last_update_version = 0;
     for (;;) {
         Sleep(200);
+        if (nsr::update::ConsumeChange(&last_update_version))
+            g_menu.SetUpdateState(nsr::update::Status());
         const unsigned actions = g_menu.TakeActions();
         if (actions == nsr::kMenuActionNone) {
             // no menu interaction this tick
@@ -707,6 +711,20 @@ DWORD WINAPI InitializationWorker(LPVOID parameter) {
                 else
                     Log("translation map reload failed");
             }
+            if (actions & nsr::kMenuActionCheckUpdates) {
+                Log("checking mod and translation updates");
+                nsr::update::StartCheck(Root(), g_settings.locale);
+            }
+            if (actions & nsr::kMenuActionUpdateMod) {
+                Log("preparing mod update");
+                nsr::update::StartPrepare(nsr::update::Kind::kMod, Root(), g_settings.locale,
+                                          GetCurrentProcessId());
+            }
+            if (actions & nsr::kMenuActionUpdateTranslation) {
+                Log("preparing translation update");
+                nsr::update::StartPrepare(nsr::update::Kind::kTranslation, Root(),
+                                          g_settings.locale, GetCurrentProcessId());
+            }
         }
         if (!g_retired_index.empty()) {
             // Retired translation maps stay alive a few seconds so strings
@@ -803,7 +821,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
     static const char name[] = "GtaNativeSub Native Subtitle Replacer";
-    static const char version[] = "0.4.8";
+    static const char version[] = "0.4.9";
     static const char author[] = "GtaNativeSub contributors";
     if (info) {
         info->size = sizeof(*info);
@@ -979,4 +997,32 @@ extern "C" __declspec(dllexport) int nsr_test_library_state(char* buffer, int si
         buffer[count] = '\0';
     }
     return 1;
+}
+
+// Update state as shown by the panel, e.g.
+// "busy=0 mod=0.4.8/0.4.9 mod_available=1 translation=2026.12.27-f2023929/v1.5.0 translation_available=1 message= error=0"
+extern "C" __declspec(dllexport) int nsr_test_update_state(char* buffer, int size) {
+    const std::string text = g_menu.UpdateStateText();
+    if (buffer && size > 0) {
+        const size_t count = std::min(text.size(), static_cast<size_t>(size) - 1);
+        if (count) std::memcpy(buffer, text.data(), count);
+        buffer[count] = '\0';
+    }
+    return 1;
+}
+
+// Injects a synthetic update check result for offline panel tests.
+extern "C" __declspec(dllexport) void nsr_test_set_update_state(
+    int mod_available, int translation_available, int busy,
+    const char* mod_local, const char* mod_remote,
+    const char* translation_local, const char* translation_remote) {
+    nsr::update::Result result;
+    result.mod_available = mod_available != 0;
+    result.translation_available = translation_available != 0;
+    result.busy = busy != 0;
+    result.mod_local = mod_local ? mod_local : "";
+    result.mod_remote = mod_remote ? mod_remote : "";
+    result.translation_local = translation_local ? translation_local : "";
+    result.translation_remote = translation_remote ? translation_remote : "";
+    nsr::update::SetTestResult(result);
 }

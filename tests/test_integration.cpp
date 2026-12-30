@@ -72,7 +72,8 @@ OverlayCaptionFn g_overlay_caption = nullptr;
 CaptionStyleFn g_caption_style = nullptr;
 InputStateFn g_input_state = nullptr;
 LibraryStateFn g_library_state = nullptr;
-SwallowFn g_swallow = nullptr;
+SwallowFn g_swallow = nullptr;
+HMODULE g_plugin = nullptr;
 
 std::string OverlayPanelText() {
     if (!g_overlay_panel) return {};
@@ -365,6 +366,128 @@ bool WaitFor(Predicate predicate, int timeout_ms) {
     return predicate();
 }
 
+// Verifies the 5th (Update) tab: local/remote versions, explicit Yes/No
+// confirmation, cancellation and opt-in download trigger. A synthetic check
+// result is injected so the test never touches the network.
+int CheckUpdateTab(bool english) {
+    using SetStateFn = void (*)(int, int, int, const char*, const char*, const char*, const char*);
+    using UpdateStateFn = int (*)(char*, int);
+    auto set_state = reinterpret_cast<SetStateFn>(
+        GetProcAddress(g_plugin, "nsr_test_set_update_state"));
+    auto state_text = reinterpret_cast<UpdateStateFn>(
+        GetProcAddress(g_plugin, "nsr_test_update_state"));
+    if (!set_state || !state_text) {
+        std::cerr << "missing update state test exports\n";
+        return 1;
+    }
+    set_state(1, 1, 0, "0.4.8", "0.4.9", "2026.12.27-f2023929", "v1.5.0");
+    if (!WaitFor([state_text] {
+            std::string buffer(512, '\0');
+            state_text(buffer.data(), static_cast<int>(buffer.size()));
+            return std::string(buffer.c_str()).find("mod_available=1") != std::string::npos;
+        }, 4000)) {
+        std::cerr << "update state was not propagated to the panel:\n"
+                  << OverlayPanelText() << '\n';
+        return 1;
+    }
+    for (int i = 0; i < 5 &&
+         OverlayPanelText().find("tab=4 count=5") == std::string::npos; ++i)
+        PressKey(VK_TAB);
+    const std::string panel = OverlayPanelText();
+    const std::vector<std::string> needles = english
+        ? std::vector<std::string>{
+              "tab=4 count=5 tabs=General|Categories|Placement|Panel|Updates",
+              "cursor=24",
+              "row kind=2 index=24 on=0 label=Check for updates value=Enter",
+              "row kind=2 index=25 on=0 label=Update this mod value=0.4.8 \xe2\x86\x92 0.4.9",
+              "row kind=2 index=26 on=0 label=Update translation data "
+              "value=f2023929 \xe2\x86\x92 v1.5.0",
+              "footer=\xe2\x86\x91\xe2\x86\x93 Select  Enter Check/Update  Tab Page  Esc Close"}
+        : std::vector<std::string>{
+              "tab=4 count=5 tabs=通用|分类|位置|面板|更新",
+              "cursor=24",
+              "row kind=2 index=24 on=0 label=立即检查更新 value=Enter",
+              "row kind=2 index=25 on=0 label=更新本 Mod value=0.4.8 \xe2\x86\x92 0.4.9",
+              "row kind=2 index=26 on=0 label=更新翻译库 "
+              "value=f2023929 \xe2\x86\x92 v1.5.0",
+              "footer=\xe2\x86\x91\xe2\x86\x93 选择  Enter 检查/更新  Tab 切页  Esc 关闭"};
+    for (const auto& needle : needles) {
+        if (panel.find(needle) == std::string::npos) {
+            std::cerr << "Update tab is missing '" << needle << "':\n" << panel << '\n';
+            return 1;
+        }
+    }
+    // Mod update -> Yes/No confirmation -> Esc cancels.
+    PressKey(VK_DOWN);
+    PressKey(VK_RETURN);
+    {
+        const std::string confirm = OverlayPanelText();
+        const std::vector<std::string> expected = english
+            ? std::vector<std::string>{
+                  "cursor=300",
+                  "row kind=2 index=300 on=0 label=Yes, download value=0.4.9",
+                  "row kind=2 index=301 on=0 label=No, cancel value=Esc",
+                  "footer=Enter Confirm  Esc Cancel"}
+            : std::vector<std::string>{
+                  "cursor=300",
+                  "row kind=2 index=300 on=0 label=是，立即下载 value=0.4.9",
+                  "row kind=2 index=301 on=0 label=否，取消 value=Esc",
+                  "footer=Enter 确认  Esc 取消"};
+        for (const auto& needle : expected) {
+            if (confirm.find(needle) == std::string::npos) {
+                std::cerr << "Mod confirmation is missing '" << needle << "':\n"
+                          << confirm << '\n';
+                return 1;
+            }
+        }
+    }
+    PressKey(VK_ESCAPE);
+    if (OverlayPanelText().find("tab=4 count=5") == std::string::npos ||
+        !PanelHasLine(OverlayPanelText(), "cursor=25") ||
+        OverlayPanelText().find("index=300") != std::string::npos) {
+        std::cerr << "Esc did not cancel the update confirmation:\n"
+                  << OverlayPanelText() << '\n';
+        return 1;
+    }
+    // Translation update -> Yes/No confirmation -> Yes triggers the downloader
+    // (the offline integration fixture has no bundled Python runtime, so the
+    // resulting status line reports that the updater is unavailable).
+    PressKey(VK_DOWN);
+    PressKey(VK_RETURN);
+    if (PanelLineValue(OverlayPanelText(), 300) != "v1.5.0") {
+        std::cerr << "Translation confirmation shows the wrong version:\n"
+                  << OverlayPanelText() << '\n';
+        return 1;
+    }
+    PressKey(VK_RETURN);
+    if (!WaitFor([] {
+            const std::string text = OverlayPanelText();
+            return text.find("tab=4 count=5") != std::string::npos &&
+                   text.find("index=300") == std::string::npos;
+        }, 4000)) {
+        std::cerr << "Confirming an update did not return to the Update tab:\n"
+                  << OverlayPanelText() << '\n';
+        return 1;
+    }
+    if (!WaitFor([state_text] {
+            std::string buffer(512, '\0');
+            state_text(buffer.data(), static_cast<int>(buffer.size()));
+            return std::string(buffer.c_str()).find("busy=0") != std::string::npos &&
+                   std::string(buffer.c_str()).find("error=1") != std::string::npos;
+        }, 5000)) {
+        std::cerr << "Confirmed update did not reach the updater bridge:\n"
+                  << OverlayPanelText() << '\n';
+        return 1;
+    }
+    const std::string status = OverlayPanelText();
+    const char* expected_status = english ? "Cannot reach update server" : "无法连接更新服务器";
+    if (status.find(expected_status) == std::string::npos) {
+        std::cerr << "Update status did not report the offline updater:\n" << status << '\n';
+        return 1;
+    }
+    return 0;
+}
+
 void ClearSubtitleCalls() {
     std::lock_guard<std::mutex> guard(g_calls_lock);
     g_calls.clear();
@@ -624,7 +747,8 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    HMODULE plugin = LoadLibraryW(asi.c_str());
+    HMODULE plugin = LoadLibraryW(asi.c_str());
+    g_plugin = plugin;
     if (!plugin) {
         std::cerr << "LoadLibrary failed: " << GetLastError() << '\n';
         return 1;
@@ -1002,8 +1126,8 @@ int main(int argc, char** argv) {
             {
                 const std::string panel = OverlayPanelText();
                 for (const char* needle :
-                     {"visible=1", "badge=0.4.8", "title=GtaNativeSub Settings",
-                      "tab=0 count=4 tabs=General|Categories|Placement|Panel",
+                     {"visible=1", "badge=0.4.9", "title=GtaNativeSub Settings",
+                      "tab=0 count=5 tabs=General|Categories|Placement|Panel|Updates",
                       "row kind=0 index=0 on=1 label=Enabled value=ON",
                       "row kind=0 index=1 on=0 label=Fuzzy match value=OFF",
                       "row kind=1 index=2 on=0 label=Threshold value=0.92",
@@ -1028,7 +1152,7 @@ int main(int argc, char** argv) {
             {
                 const std::string panel = OverlayPanelText();
                 for (const char* needle :
-                     {"tab=1 count=4", "cursor=15",
+                     {"tab=1 count=5", "cursor=15",
                       "row kind=4 index=15 on=1 label=Radio & podcasts value=Top \xC2\xB7 100%",
                       "row kind=4 index=16 on=1 label=Music & lyrics value=Top \xC2\xB7 100%",
                       "row kind=4 index=17 on=1 label=NPC dialogue "
@@ -1050,7 +1174,7 @@ int main(int argc, char** argv) {
             {
                 const std::string detail = OverlayPanelText();
                 for (const char* needle :
-                     {"tab=1 count=4", "cursor=100",
+                     {"tab=1 count=5", "cursor=100",
                       "row kind=0 index=100 on=1 label=Show this category value=ON",
                       "row kind=1 index=101 on=0 label=Position value=Top",
                       "row kind=1 index=102 on=0 label=Font size value=100%",
@@ -1068,7 +1192,7 @@ int main(int argc, char** argv) {
             }
             PressKey(VK_ESCAPE);  // back to the category list
             if (!WaitFor([] {
-                    return OverlayPanelText().find("tab=1 count=4") != std::string::npos &&
+                    return OverlayPanelText().find("tab=1 count=5") != std::string::npos &&
                            PanelHasLine(OverlayPanelText(), "cursor=15") &&
                            OverlayPanelText().find("index=100") == std::string::npos &&
                            OverlayPanelText().find("visible=1") != std::string::npos;
@@ -1081,7 +1205,7 @@ int main(int argc, char** argv) {
             {
                 const std::string panel = OverlayPanelText();
                 for (const char* needle :
-                     {"tab=2 count=4", "cursor=10",
+                     {"tab=2 count=5", "cursor=10",
                       "row kind=1 index=10 on=0 label=Top position value=7%",
                       "row kind=1 index=11 on=0 label=Bottom position value=88%",
                       "row kind=1 index=12 on=0 label=Side vertical position value=52%",
@@ -1098,7 +1222,7 @@ int main(int argc, char** argv) {
             {
                 const std::string panel = OverlayPanelText();
                 for (const char* needle :
-                     {"tab=3 count=4", "cursor=7",
+                     {"tab=3 count=5", "cursor=7",
                       "row kind=1 index=7 on=0 label=Display language value=Auto (English)",
                       "row kind=1 index=8 on=0 label=Translation language "
                       "value=English (en-US)",
@@ -1215,6 +1339,7 @@ int main(int argc, char** argv) {
                           << OverlayPanelText() << '\n';
                 return 1;
             }
+            if (CheckUpdateTab(true)) return 1;
             PressKey(VK_ESCAPE);
             if (!WaitFor([] { return OverlayPanelText().find("visible=0") != std::string::npos; },
                          4000)) {
@@ -1258,8 +1383,8 @@ int main(int argc, char** argv) {
         PressKey(VK_F8);
         const std::string panel = OverlayPanelText();
         for (const char* needle :
-             {"visible=1", "badge=0.4.8", "title=GtaNativeSub 设置",
-              "tab=0 count=4 tabs=通用|分类|位置|面板", "cursor=0",
+             {"visible=1", "badge=0.4.9", "title=GtaNativeSub 设置",
+              "tab=0 count=5 tabs=通用|分类|位置|面板|更新", "cursor=0",
               "row kind=0 index=0 on=1 label=启用字幕替换 value=开",
               "row kind=0 index=1 on=0 label=模糊匹配 value=关",
               "row kind=1 index=2 on=0 label=模糊阈值 value=0.92",
@@ -1371,7 +1496,7 @@ int main(int argc, char** argv) {
         {
             const std::string page = OverlayPanelText();
             for (const char* needle :
-                 {"tab=1 count=4", "cursor=15",
+                 {"tab=1 count=5", "cursor=15",
                   "row kind=4 index=15 on=1 label=广播和播客 value=顶部 \xC2\xB7 100%",
                   "row kind=4 index=16 on=1 label=音乐和歌词 value=顶部 \xC2\xB7 100%",
                   "row kind=4 index=17 on=1 label=NPC对话 value=底部原生 \xC2\xB7 100%",
@@ -1390,7 +1515,7 @@ int main(int argc, char** argv) {
         {
             const std::string page = OverlayPanelText();
             for (const char* needle :
-                 {"tab=2 count=4", "cursor=10",
+                 {"tab=2 count=5", "cursor=10",
                   "row kind=1 index=10 on=0 label=顶部位置 value=7%",
                   "row kind=1 index=11 on=0 label=底部位置 value=88%",
                   "row kind=1 index=12 on=0 label=侧面垂直位置 value=52%",
@@ -1407,7 +1532,7 @@ int main(int argc, char** argv) {
         {
             const std::string page = OverlayPanelText();
             for (const char* needle :
-                 {"tab=3 count=4", "cursor=7",
+                 {"tab=3 count=5", "cursor=7",
                   "row kind=1 index=7 on=0 label=显示语言 value=自动 (简体中文)",
                   "row kind=1 index=8 on=0 label=翻译语言 value=简体中文 (zh-Hans)",
                   "row kind=2 index=9 on=0 label=菜单快捷键 value=F8",
@@ -1421,15 +1546,23 @@ int main(int argc, char** argv) {
                 }
             }
         }
+        PressKey(VK_TAB);  // -> Update tab (tab 4), cursor=24
+        if (OverlayPanelText().find("tab=4 count=5") == std::string::npos ||
+            !PanelHasLine(OverlayPanelText(), "cursor=24")) {
+            std::cerr << "Tab did not reach the Update page:/n"
+                      << OverlayPanelText() << '\n';
+            return 1;
+        }
         PressKey(VK_TAB);  // wraps to General; the cursor remembers the threshold row (slot 2)
-        if (OverlayPanelText().find("tab=0 count=4") == std::string::npos ||
+        if (OverlayPanelText().find("tab=0 count=5") == std::string::npos ||
             !PanelHasLine(OverlayPanelText(), "cursor=2")) {
             std::cerr << "Tab wrap did not restore the General page cursor:/n"
                       << OverlayPanelText() << '\n';
             return 1;
         }
-        PressKeyMod(VK_TAB, VISE_KEY_MOD_SHIFT);  // Shift+Tab back to Panel & language
-        if (OverlayPanelText().find("tab=3 count=4") == std::string::npos ||
+        PressKeyMod(VK_TAB, VISE_KEY_MOD_SHIFT);  // Shift+Tab -> Update tab (tab 4)
+        PressKeyMod(VK_TAB, VISE_KEY_MOD_SHIFT);  // Shift+Tab -> Panel & language (tab 3)
+        if (OverlayPanelText().find("tab=3 count=5") == std::string::npos ||
             !PanelHasLine(OverlayPanelText(), "cursor=7")) {
             std::cerr << "Shift+Tab did not return to the panel page:/n"
                       << OverlayPanelText() << '\n';
@@ -1642,7 +1775,7 @@ int main(int argc, char** argv) {
         }
         // Placement ranges (tab 2, Shift+Tab from the panel page).
         PressKeyMod(VK_TAB, VISE_KEY_MOD_SHIFT);
-        if (OverlayPanelText().find("tab=2 count=4") == std::string::npos ||
+        if (OverlayPanelText().find("tab=2 count=5") == std::string::npos ||
             !PanelHasLine(OverlayPanelText(), "cursor=10")) {
             std::cerr << "Shift+Tab did not reach the placement page:/n"
                       << OverlayPanelText() << '\n';
@@ -1672,7 +1805,7 @@ int main(int argc, char** argv) {
         // preset, Enter opens the full style page (show, position, size, three
         // colours) for that category.
         PressKeyMod(VK_TAB, VISE_KEY_MOD_SHIFT);
-        if (OverlayPanelText().find("tab=1 count=4") == std::string::npos ||
+        if (OverlayPanelText().find("tab=1 count=5") == std::string::npos ||
             !PanelHasLine(OverlayPanelText(), "cursor=15")) {
             std::cerr << "Shift+Tab did not return to the categories page:/n"
                       << OverlayPanelText() << '\n';
@@ -1691,7 +1824,7 @@ int main(int argc, char** argv) {
         {
             const std::string detail = OverlayPanelText();
             for (const char* needle :
-                 {"tab=1 count=4", "cursor=100",
+                 {"tab=1 count=5", "cursor=100",
                   "row kind=0 index=100 on=1 label=显示该分类 value=开",
                   "row kind=1 index=101 on=0 label=显示位置 value=左侧",
                   "row kind=1 index=102 on=0 label=字号大小 value=100%",
@@ -1711,7 +1844,7 @@ int main(int argc, char** argv) {
         // close the whole panel (and does not leave capture behind).
         PressKey(VK_ESCAPE);
         if (!WaitFor([] {
-                return OverlayPanelText().find("tab=1 count=4") != std::string::npos &&
+                return OverlayPanelText().find("tab=1 count=5") != std::string::npos &&
                        PanelHasLine(OverlayPanelText(), "cursor=15") &&
                        OverlayPanelText().find("index=100") == std::string::npos &&
                        OverlayPanelText().find("visible=1") != std::string::npos;
@@ -1791,7 +1924,7 @@ int main(int argc, char** argv) {
         }
         PressKey(VK_RETURN);
         if (!WaitFor([] {
-                return OverlayPanelText().find("tab=1 count=4") != std::string::npos &&
+                return OverlayPanelText().find("tab=1 count=5") != std::string::npos &&
                        PanelHasLine(OverlayPanelText(), "cursor=15") &&
                        OverlayPanelText().find("index=100") == std::string::npos;
             }, 4000)) {
@@ -1807,7 +1940,7 @@ int main(int argc, char** argv) {
         // Maintenance lives on the panel page (tab 3): Reload, Restore defaults, Close.
         PressKey(VK_TAB);  // tab 1 -> tab 2
         PressKey(VK_TAB);  // tab 2 -> tab 3 (cursor remembered: item 9)
-        if (OverlayPanelText().find("tab=3 count=4") == std::string::npos ||
+        if (OverlayPanelText().find("tab=3 count=5") == std::string::npos ||
             !PanelHasLine(OverlayPanelText(), "cursor=9")) {
             std::cerr << "did not return to the panel page:/n" << OverlayPanelText() << '\n';
             return 1;
@@ -1839,6 +1972,14 @@ int main(int argc, char** argv) {
             return 1;
         }
         if (!wait_config("menu_hotkey=F8", "menu_hotkey")) return 1;
+        if (CheckUpdateTab(false)) return 1;
+        // Return to the Panel tab (tab 3) to exercise the Close row.
+        for (int i = 0; i < 5 &&
+             OverlayPanelText().find("tab=3 count=5") == std::string::npos; ++i)
+            PressKey(VK_TAB);
+        for (int i = 0; i < 6 &&
+             !PanelHasLine(OverlayPanelText(), "cursor=22"); ++i)
+            PressKey(VK_DOWN);
         PressKey(VK_DOWN);  // -> Close (item 23)
         if (!PanelHasLine(OverlayPanelText(), "cursor=23")) {
             std::cerr << "cursor did not reach Close:/n" << OverlayPanelText() << '\n';

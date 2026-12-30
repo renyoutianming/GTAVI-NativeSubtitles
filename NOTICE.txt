@@ -1,4 +1,4 @@
-GtaNativeSub 0.4.8
+GtaNativeSub 0.4.9
 Modified integration created 2026-12-28.
 
 Code license: GNU GPL v3.0-only; see LICENSE.
@@ -43,8 +43,8 @@ Settings UI and installer
   library's embedded locale), switches the active map live without a restart,
   persists locale / database to config.ini and keeps the previous map alive
   briefly so captions already handed to the game stay valid. The panel is
-  split into four short pages switched with Tab / Shift+Tab (General,
-  Categories, Placement, Panel): every page fits on screen without shrinking.
+  split into five short pages switched with Tab / Shift+Tab (General,
+  Categories, Placement, Panel, Updates): every page fits on screen without shrinking.
   The Categories page lists each category with its show switch plus an
   at-a-glance "placement · font size" summary; Enter opens that category's
   style page with show switch, position, font size and speaker / text / outline
@@ -74,6 +74,24 @@ Settings UI and installer
   style page to the category list and closes the panel from any top-level
   page; the Close row and the hotkey also close it and hand a pause-menu
   session back to the pause menu entry.
+- Update checks and opt-in updates in 0.4.9: the Updates tab checks both
+  renyoutianming/GTAVI-NativeSubtitles/releases/latest (mod version vs the
+  GtaNativeSub NOTICE.txt version) and liusihang/
+  GTAVI-LocalizationPlus-Translations/releases/latest (translation release vs
+  the source_commit / subtitle_revision embedded in data\*.nsr). Nothing is
+  downloaded or overwritten automatically: "Check for updates" queries the
+  public GitHub Releases API, and each available update opens an explicit
+  Yes / No confirmation page before downloading. Downloads use the bundled
+  Python runtime and are verified against the release asset SHA256 digest.
+  GtaNativeSub.asi and data\*.nsr are never overwritten while the game is
+  running: the asset is staged under updates\downloads with pending.json,
+  apply_update.bat and a detached waiter that installs it after the game
+  process exits (old files are backed up under updates\backup, and the
+  player's config.ini is kept verbatim). Translation updates rebuild
+  data\<locale>.nsr with tools\build_translation_map.py from the upstream
+  pack.<locale>.zip (CC BY-SA 4.0, LocalizationPlus translation contributors);
+  for zh-Hans the audio caption pack is rebuilt too. Network failures are
+  shown in the panel status row and leave the installed files untouched.
 - Audio captions are prefixed with the speaker like native dialogue lines
   ("Speaker: text"): radio host lines use the current station name from
   radio_stations.json (fallback "电台"), police-radio lines use the dispatch

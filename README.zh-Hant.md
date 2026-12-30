@@ -4,9 +4,22 @@
 
 把《Grand Theft Auto VI》（Scarlett 版，`game_scarlett_master.exe`，PE 時間戳 `0x6AF783D4`）的**原生對白字幕**替換成譯文——直接改遊戲自己渲染的字串，而不是在畫面上另外疊一層 HUD 字幕。
 
-目前版本：**v0.4.8** → [下載發布包](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest)
+目前版本：**v0.4.9** → [下載發布包](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest)
 
 > 本專案是單人模式的文字替換 mod，與 Rockstar Games、Take-Two Interactive 沒有關聯，也不包含遊戲本體或遊戲資源檔；請勿在多人遊戲或反作弊環境中使用。
+
+## 檢查更新
+
+「更新」頁簽可**手動**檢查本 Mod 與翻譯庫版本（啟動時不會自動聯網）：
+
+| 檢查對象 | 本機版本 | 遠端版本 | 更新內容 |
+| --- | --- | --- | --- |
+| 本 Mod | `GtaNativeSub\NOTICE.txt` 首行版本 | 本倉庫 `releases/latest` 的 tag 與 zip（含 SHA256） | 替換 `GtaNativeSub.asi` 與隨包檔案，保留使用者 `config.ini` |
+| 翻譯庫 | `data\<locale>.nsr` 內的 `source_commit` / `subtitle_revision` | LocalizationPlus `releases/latest` 的 tag 與 `pack.<locale>.zip` | 重建 `data\<locale>.nsr`；zh-Hans 另重建 `worker_assets\gtasub_subs.pack.sqlite` |
+
+- 按 Enter 執行「立即檢查更新」，對本 Mod 與翻譯庫分別彈出「是，立即下載 / 否，取消」確認頁（Esc 取消）。
+- 下載僅限 GitHub HTTPS 並核驗 SHA256；為避免覆寫執行中的檔案，會先暫存於 `updates\downloads` 並**等遊戲結束後自動安裝**，舊檔備份於 `updates\backup`。
+- 譯文仍來自 [LocalizationPlus](#翻譯來源)（CC BY-SA 4.0，署名 LocalizationPlus translation contributors）；離線時僅於狀態列顯示錯誤，不影響已安裝檔案。
 
 ## 示範
 
@@ -15,8 +28,10 @@
 | <img src="docs/images/demo-overlay-captions.png" width="440" alt="自繪音訊字幕示意：頂部電台、左右側面警用無線電、底部原生對白字幕"> | <img src="docs/images/panel-general.png" width="440" alt="設定面板通用頁（簡體中文）"> |
 | **分類頁**：六個分類的開關與「位置 · 字號」摘要 | **分類樣式頁**：顯示開關、位置、字號、說話人 / 正文 / 描邊三色 |
 | <img src="docs/images/panel-categories.png" width="440" alt="設定面板分類頁"> | <img src="docs/images/panel-style.png" width="440" alt="分類樣式頁（英文介面）"> |
+| **更新頁**：本 Mod 與翻譯庫版本、檢查按鈕與狀態 | **確認頁**：是 / 否，由使用者決定是否下載 |
+| <img src="docs/images/panel-update.png" width="440" alt="設定面板更新頁"> | <img src="docs/images/panel-update-confirm.png" width="440" alt="更新確認頁"> |
 
-> 以上為示範圖，由外掛自身的繪製程式（`src/overlay.cpp`）在離線預覽程式中以模擬遊戲畫面與範例譯文產生，**並非實機遊戲截圖**；徽章版本 0.4.8，介面分別展示簡體中文與英文（`menu_language` 支援 12 種語言）。
+> 以上為示範圖，由外掛自身的繪製程式（`src/overlay.cpp`）在離線預覽程式中以模擬遊戲畫面與範例譯文產生，**並非實機遊戲截圖**；徽章版本 0.4.9，介面分別展示簡體中文與英文（`menu_language` 支援 12 種語言）。
 
 ## 翻譯來源
 
@@ -67,7 +82,7 @@ GtaNativeSub 是一個 ASI 外掛，由相容 VISE 的宿主載入（Vodka 系 r
 
 ## 安裝
 
-從 [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) 下載 `GtaNativeSub-0.4.8-scarlett-6AF783D4.zip`，然後在解壓後的目錄執行：
+從 [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) 下載 `GtaNativeSub-0.4.9-scarlett-6AF783D4.zip`，然後在解壓後的目錄執行：
 
 ```powershell
 # 先預演：校驗載入器、遊戲版本與發布包完整性，列出將寫入的路徑
