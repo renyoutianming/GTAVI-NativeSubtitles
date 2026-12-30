@@ -280,18 +280,32 @@ function Save-UpdDownload($Client, $Release) {
     if (Test-UpdPackage $target $Release) { return $target }
     if (-not $Release.DownloadUrl) { throw 'The latest release has no downloadable ZIP asset.' }
     $uri = Assert-UpdUrl $Release.DownloadUrl
+    $appending = $false
     Say (T 'upd_download' $Release.Asset ([Math]::Round($Release.Size / 1MB, 0))) 'Cyan'
     $part = $target + '.part'
-    $response = $Client.GetAsync($uri, [Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+    # Resume an interrupted download: ask GitHub for the remaining bytes. The final
+    # size and SHA-256 are verified below either way, so a stale .part is harmless.
+    $resumeFrom = [int64]0
+    if (Test-Path -LiteralPath $part -PathType Leaf) {
+        $resumeFrom = (Get-Item -LiteralPath $part).Length
+        if ($Release.Size -gt 0 -and $resumeFrom -ge $Release.Size) { $resumeFrom = 0 }
+    }
+    if ($resumeFrom -eq 0 -and (Test-Path -LiteralPath $part)) { Remove-Item -LiteralPath $part -Force }
+    $request = New-Object System.Net.Http.HttpRequestMessage ([Net.Http.HttpMethod]::Get), $uri
+    if ($resumeFrom -gt 0) { $request.Headers.Range = New-Object System.Net.Http.Headers.RangeHeaderValue($resumeFrom, $null) }
+    $response = $client.SendAsync($request, [Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
     try {
         # Returns the response on .NET Core but void on .NET Framework: discard it.
         [void]$response.EnsureSuccessStatusCode()
+        $appending = ($response.StatusCode -eq [Net.HttpStatusCode]::PartialContent) -and $resumeFrom -gt 0
+        if (-not $appending) { $resumeFrom = 0 }
         $total = $response.Content.Headers.ContentLength
+        if ($appending -and $total) { $total = $total + $resumeFrom }
         if (-not $total -or $total -le 0) { $total = $Release.Size }
         $source = $response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
-        $file = [IO.File]::Create($part)
+        $file = if ($appending) { [IO.File]::Open($part, [IO.FileMode]::Append) } else { [IO.File]::Create($part) }
         $buffer = New-Object byte[] (4MB)
-        $done = [int64]0
+        $done = $resumeFrom
         $watch = [Diagnostics.Stopwatch]::StartNew()
         $lastPercent = -1
         try {
@@ -316,7 +330,7 @@ function Save-UpdDownload($Client, $Release) {
         try { Write-Progress -Activity (T 'upd_title') -Completed } catch {}
     } catch {
         $response.Dispose()
-        if (Test-Path -LiteralPath $part) { Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue }
+        if (-not $appending -and (Test-Path -LiteralPath $part)) { Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue }
         if ($_.Exception -is [System.Net.WebException]) { throw }
         throw (New-Object System.Net.WebException($_.Exception.Message, $_.Exception))
     }

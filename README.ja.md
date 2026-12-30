@@ -32,7 +32,7 @@
 
 ## インストール手順
 
-1. [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) から `GtaNativeSub-0.5.2-scarlett-6AF783D4.zip` を入手して展開します（SHA256：`44f8563b1200cdecfc440f6422c934e30deed7dabffc839b1a391e3b5a4dea4e`）。
+1. [Releases](https://github.com/renyoutianming/GTAVI-NativeSubtitles/releases/latest) から `GtaNativeSub-0.5.2-scarlett-6AF783D4.zip` を入手して展開します（SHA256：`23480088df226543cdd37b969f8d379a442f4600e759b5d14222e0aac35e271a`）。
 2. **展開先フォルダの `Install.bat` をダブルクリックします。** セットアップウィザードは Windows の言語で表示され（簡体字／繁体字中国語、英語、日本語、韓国語、ロシア語、スペイン語、ポルトガル語、フランス語、ドイツ語、イタリア語、ポーランド語）、次を自動検出します。
 
    - **ゲームフォルダー**：実行中のプロセス、Windows の最近使ったプログラム、各ランチャーの設定ファイル（例：VODKA の `launcher-config.json`）、ショートカット、Steam／Epic／Rockstar のライブラリ、よくあるフォルダー名、および時間制限付きの全ドライブ検索；

@@ -320,6 +320,15 @@ try {
         Assert ($apply.Output -match 'SETUP_STUB action=Update runner=.*interactive-runner\\mods loader= lang=en yes=1') "setup arguments are wrong: $($apply.Output)"
         Assert ($serve.Requests -gt $before) 'a damaged download must be fetched again'
 
+        # An interrupted download (.part) must not break the next run: the fake server
+        # ignores Range, so the updater has to fall back to a complete download.
+        Remove-Item -LiteralPath $downloaded -Force
+        [IO.File]::WriteAllBytes("$downloaded.part", $zipBytes[0..([int]($zipBytes.Length / 2))])
+        $resumed = Invoke-Updater @{ DownloadOnly = [switch]$true }
+        Assert ($resumed.Code -eq 0 -and $resumed.Output.Contains('Downloaded and verified')) "resume failed: $($resumed.Output)"
+        Assert ((Get-FileHash -LiteralPath $downloaded -Algorithm SHA256).Hash.ToLowerInvariant() -eq $zipHash) 'resumed download hash differs'
+        Assert (-not (Test-Path "$downloaded.part")) 'partial file must be gone after a successful download'
+
         # Unreachable endpoint (nothing listens on port 1): the proxy hint must be shown.
         $savedApi = $api
         $api = 'https://127.0.0.1:1'
