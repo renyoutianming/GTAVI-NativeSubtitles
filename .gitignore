@@ -29,3 +29,4 @@ desktop.ini
 # 发布包内才提供的大体积二进制/数据（超过 GitHub 文件限制），源码仓库不跟踪
 runtime/
 worker_assets/
+dist/

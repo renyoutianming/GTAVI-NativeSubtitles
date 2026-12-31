@@ -22,6 +22,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 WORKER = REPO / "tools" / "native_subtitles_worker.py"
 ASSETS = REPO / "worker_assets"
+BUNDLE_BUILDER = REPO / "tools" / "build_worker_bundle.py"
 
 
 def radio_music_state(ns: int) -> dict:
@@ -140,6 +141,59 @@ def wait_text(queue: Path, needle: str, timeout: float) -> bool:
     return False
 
 
+def run_bundle_smoke(python: str, work: Path) -> None:
+    """Runs the zipapp worker the way a 6Mods/OpenSix install must run it.
+
+    Those managers skip every .py file, so only worker_assets/worker_bundle.txt
+    and the bundled Python runtime are available on disk.
+    """
+    root = work / "bundle"
+    root.mkdir(parents=True)
+    bundle = root / "worker_bundle.txt"
+    bundled_python = REPO / "runtime" / "python.exe"
+    builder_python = bundled_python if bundled_python.is_file() else Path(sys.executable)
+    subprocess.run([str(builder_python), str(BUNDLE_BUILDER), "--root", str(REPO),
+                    "--output", str(bundle)],
+                   check=True, capture_output=True, text=True)
+    state = root / "AudioProbe.state"
+    speech = root / "AudioProbe.speech"
+    lookups = root / "AudioProbe.lookups"
+    queue = root / "caption_queue.jsonl"
+    state.write_text(json.dumps(radio_music_state(0x0D1D1DEF)), encoding="utf-8")
+    speech.write_text("", encoding="utf-8")
+    lookups.write_text("", encoding="utf-8")
+    worker = subprocess.Popen(
+        [python, str(bundle), "--root", str(ASSETS), "--state", str(state), "--queue", str(queue)],
+        cwd=str(REPO), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        encoding="utf-8", errors="replace")
+    try:
+        time.sleep(1.2)
+        append_lines(speech, RADIO_MUSIC_EVENTS)
+        state.write_text(json.dumps(radio_music_state(0xF3992334)), encoding="utf-8")
+        kinds = wait_kinds(queue, {"music", "radio"}, 10.0)
+        if not {"music", "radio"} <= kinds:
+            raise AssertionError(f"missing music/radio caption from the worker bundle; kinds={sorted(k for k in kinds if k)}")
+        append_lines(lookups, [DISPATCH_LOOKUP])
+        append_lines(speech, [DISPATCH_SPEECH])
+        if not wait_text(queue, DISPATCH_NEEDLE, 8.0):
+            raise AssertionError("missing dispatch caption from the worker bundle")
+    finally:
+        worker.terminate()
+        try:
+            out, err = worker.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            worker.kill()
+            out, err = worker.communicate()
+    records = read_queue(queue)
+    assert any(r.get("kind") == "radio" and r.get("speaker") == "Afrobank FM" for r in records), (
+        "worker bundle lost the radio speaker label")
+    assert any(r.get("kind") == "police" and DISPATCH_NEEDLE in str(r.get("text") or "") for r in records), (
+        "worker bundle lost the dispatch caption")
+    if err.strip():
+        print("bundle worker stderr:", err.strip()[:500])
+    print("BRIDGE_WORKER_BUNDLE_TEST_OK", len(records))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--python", default=sys.executable)
@@ -240,6 +294,7 @@ def main() -> int:
         print("worker stdout:", out.strip()[:500])
     if err.strip():
         print("worker stderr:", err.strip()[:500])
+    run_bundle_smoke(args.python, work)
     print("BRIDGE_WORKER_TEST_OK")
     return 0
 

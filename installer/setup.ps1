@@ -371,7 +371,10 @@ function Get-NsrTargetChoices($Runners, $Sites) {
             })
         }
     }
-    return @($choices | Sort-Object -Property @{ Expression = { -not [bool]$_.Site } }, @{ Expression = { -$_.Score } })
+    # The active loader decides first; an existing install in another folder
+    # (for example a stale plugins\ copy when ViceHook/OpenSix loads mods\)
+    # must not override it.
+    return @($choices | Sort-Object -Property @{ Expression = { -$_.Score } }, @{ Expression = { -not [bool]$_.Site } })
 }
 
 function New-NsrManualTarget([string]$Loader, [string]$RunnerPath, $Sites) {
@@ -470,9 +473,14 @@ function Get-NsrSitePool($Sites) {
             $loader = if ([IO.Path]::IsPathRooted($loaderArg)) { $loaderArg } else { Join-Path $root $loaderArg }
             $loader = [IO.Path]::GetFullPath($loader).TrimEnd('\')
             $pool = @($pool | Where-Object { $_.LoaderPath -ieq $loader })
-        } elseif (@($pool | Where-Object { $_.LoaderPath -ieq (Join-Path $root 'plugins') }).Count -gt 0) {
-            # Historical default: without -LoaderDirectory the plugins folder is meant.
-            $pool = @($pool | Where-Object { $_.LoaderPath -ieq (Join-Path $root 'plugins') })
+        } else {
+            # Without -LoaderDirectory the active loader is meant (VISE's
+            # plugins\ for a VISE runner, mods\ for ViceHook/OpenSix); fall back
+            # to the historical plugins\ default only when nothing is detected.
+            $preferred = Get-NsrPreferredLoaderPath $root ''
+            if (-not $preferred) { $preferred = Join-Path $root 'plugins' }
+            $match = @($pool | Where-Object { $_.LoaderPath -ieq $preferred })
+            if ($match.Count -gt 0) { $pool = $match }
         }
     }
     return @($pool)

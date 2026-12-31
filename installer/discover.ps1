@@ -478,6 +478,33 @@ function Get-NsrOtherAsiCount([string]$Folder) {
         Where-Object { $_.Name -notin @('GtaNativeSub.asi', 'GtaSub.asi') }).Count
 }
 
+# Loader proxies carry their identity in the PE version resource. OpenSix (the
+# ASI loader used by 6Mods) replaces VISE's xinput1_4.dll entry point and loads
+# mods\*.asi itself, so VISE's plugins\ folder is no longer active even though
+# vise_core.dll is still lying around. Reading the version resource is more
+# reliable than guessing from the proxy file name alone.
+function Get-NsrLoaderIdentity([string]$Path) {
+    if (-not (Test-NsrLeaf $Path)) { return '' }
+    try {
+        $info = (Get-Item -LiteralPath $Path).VersionInfo
+        return (@($info.ProductName, $info.FileDescription, $info.CompanyName) | Where-Object { $_ }) -join ' '
+    } catch {
+        return ''
+    }
+}
+
+function Test-NsrOpenSixLoader([string]$Path) {
+    return [bool]((Get-NsrLoaderIdentity $Path) -match '(?i)opensix')
+}
+
+# ViceHook 3.x ships as mods\ViceHook.dll and loads the .asi files beside it.
+# The ViceHook.dll in the runner root is only VISE's compatibility library and
+# does not mean that mods\ is the active folder.
+function Test-NsrModsViceHook([string]$RunnerPath) {
+    if (-not $RunnerPath) { return $false }
+    return [bool](Test-NsrLeaf (Join-Path $RunnerPath 'mods\ViceHook.dll'))
+}
+
 function Get-NsrLoaderTargets([string]$RunnerPath, [string]$GameExe) {
     $targets = New-Object 'System.Collections.Generic.List[object]'
     function Add-Target([string]$Path, [string]$Kind, [string[]]$Evidence, [int]$Score, [switch]$MayBeMissing) {
@@ -489,20 +516,47 @@ function Get-NsrLoaderTargets([string]$RunnerPath, [string]$GameExe) {
     }
     $rootMarkers = @($script:NsrLoaderNames | Where-Object { Test-NsrLeaf (Join-Path $RunnerPath $_) })
     $rootProxy = @($rootMarkers | Where-Object { $script:NsrProxyNames -contains $_ })
+    $openSix = @($rootProxy | Where-Object { Test-NsrOpenSixLoader (Join-Path $RunnerPath $_) })
+    $modsViceHook = Test-NsrModsViceHook $RunnerPath
+    $modsActive = ($openSix.Count -gt 0) -or $modsViceHook
     $plugins = Join-Path $RunnerPath 'plugins'
     $mods = Join-Path $RunnerPath 'mods'
     if (Test-NsrDir $plugins) {
         $count = Get-NsrOtherAsiCount $plugins
         $evidence = @('plugins') + $rootMarkers
-        if ($rootMarkers -contains 'vise_core.dll' -or $rootProxy.Count -gt 0) { Add-Target $plugins 'vise' $evidence (120 + $count) }
-        else { Add-Target $plugins 'collection' (@($evidence) + @("$count asi")) (50 + $count) }
+        if (($rootMarkers -contains 'vise_core.dll' -or $rootProxy.Count -gt 0) -and -not $modsActive) {
+            Add-Target $plugins 'vise' $evidence (120 + $count)
+        } else {
+            $inactive = @()
+            if ($modsActive) {
+                $inactive += 'VISE inactive'
+                if ($openSix.Count -gt 0) { $inactive += 'OpenSix' }
+                if ($modsViceHook) { $inactive += 'mods\ViceHook.dll' }
+            }
+            Add-Target $plugins 'collection' (@($evidence) + $inactive + @("$count asi")) (50 + $count)
+        }
     }
     if (Test-NsrDir $mods) {
         $count = Get-NsrOtherAsiCount $mods
         if ((Test-NsrDir (Join-Path $mods 'ScriptHookVI')) -or (Test-NsrLeaf (Join-Path $mods 'ScriptHookVI.dll'))) {
             Add-Target (Join-Path $mods 'GtaNativeSub') 'shvi' @('mods\ScriptHookVI', "$count asi") 130 -MayBeMissing
         } else {
-            Add-Target $mods 'asi' (@('mods') + $rootMarkers + @("$count asi")) (110 + $count)
+            $evidence = @('mods') + $rootMarkers
+            $score = 110 + $count
+            if ($modsActive) {
+                $evidence += 'active loader'
+                if ($openSix.Count -gt 0) { $evidence += 'OpenSix' }
+                if ($modsViceHook) { $evidence += 'ViceHook' }
+                $score += 60
+            } elseif ((Test-NsrLeaf (Join-Path $mods 'GtaNativeSub.log')) -and
+                      -not (Test-NsrLeaf (Join-Path $plugins 'GtaNativeSub.log'))) {
+                # A plugin log only exists when the mod was loaded from this
+                # folder, so it is a useful fallback when the loader cannot be
+                # identified from its version resource.
+                $evidence += 'loaded log'
+                $score += 20
+            }
+            Add-Target $mods 'asi' ($evidence + @("$count asi")) $score
         }
     }
     if ($GameExe) {
@@ -521,6 +575,17 @@ function Get-NsrLoaderTargets([string]$RunnerPath, [string]$GameExe) {
         }
     }
     return @($targets | Sort-Object -Property Score -Descending)
+}
+
+# The folder the setup would choose on its own for this runner: the
+# highest-scoring loader target. Used by update/uninstall when -RunnerPath is
+# given without -LoaderDirectory, so the active loader is operated on instead
+# of the historical hard-coded plugins\ folder.
+function Get-NsrPreferredLoaderPath([string]$RunnerPath, [string]$GameExe) {
+    if (-not $RunnerPath) { return '' }
+    $targets = @(Get-NsrLoaderTargets $RunnerPath $GameExe)
+    if ($targets.Count -eq 0) { return '' }
+    return [string]$targets[0].Path
 }
 
 function Find-NsrRunnerCandidates([string]$SearchRoot, [object[]]$GameCandidates, [string[]]$ExtraDirs) {

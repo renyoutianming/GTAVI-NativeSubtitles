@@ -42,7 +42,7 @@ try {
                         "$package/GtaNativeSub/tools/update_checker.py", "$package/GtaNativeSub/gamesub/probe_speech.py")) {
         Set-Content -LiteralPath $file -Value ('new-' + (Split-Path -Leaf $file)) -Encoding UTF8
     }
-    foreach ($name in @('gtasub_subs.pack.sqlite', 'catalog.vsc', 'probe_map.sqlite', 'radio_stations.json')) {
+    foreach ($name in @('gtasub_subs.pack.sqlite', 'catalog.vsc', 'probe_map.sqlite', 'radio_stations.json', 'worker_bundle.txt')) {
         Set-Content -LiteralPath "$package/GtaNativeSub/worker_assets/$name" -Value "new-$name" -Encoding UTF8
     }
     foreach ($name in @('NOTICE.txt', 'LICENSE', 'LICENSE-TRANSLATIONS.md')) { Copy-Item "$repo/$name" "$package/GtaNativeSub/$name" }
@@ -133,7 +133,8 @@ try {
     $defaults = Get-Content "$package/GtaNativeSub/config.ini" -Raw
     Assert ($config.Contains('fuzzy=1') -and $config.Contains('bridge=1') -and $config.Contains('caption_render=overlay')) 'update did not add new default options'
     foreach ($name in @('runtime\python.exe', 'tools\update_checker.py', 'installer\setup.ps1', 'installer\i18n\en.json',
-                        'uninstall.bat', 'uninstall.ps1', 'worker_assets\gtasub_subs.pack.sqlite')) {
+                        'uninstall.bat', 'uninstall.ps1', 'worker_assets\gtasub_subs.pack.sqlite',
+                        'worker_assets\worker_bundle.txt')) {
         Assert (Test-Path -LiteralPath "$loader/GtaNativeSub/$name") "update did not install GtaNativeSub/$name"
     }
     foreach ($legacy in @("$runner/GtaSub", "$loader/AudioProbe.log", "$loader/AudioProbe.state")) {
@@ -350,6 +351,104 @@ try {
     }
     foreach ($name in @('installer\update.ps1', 'update.bat')) {
         Assert (Test-Path -LiteralPath "$interactiveRunner/mods/GtaNativeSub/$name") "install did not ship the in-folder updater: $name"
+    }
+
+    # --- 10. Active loader detection: VODKA + ViceHook/OpenSix must pick mods --------
+    # The VODKA Continued runner keeps its stale VISE files (vise_core.dll and a
+    # populated plugins\ folder) after ViceHook / OpenSix take over: the active
+    # loader then reads mods\ (ViceHook loads the .asi files beside it), while
+    # plugins\ is no longer loaded. Auto-detection must follow the active loader.
+    $viseAuto = Invoke-Setup "$package/installer/install.ps1" @{ RunnerPath = $runner; GamePath = $game; Yes = $true }
+    Assert ($viseAuto.Code -eq 0 -and $viseAuto.Output.Contains('INSTALL_OK|')) "pure VISE auto install failed: $($viseAuto.Output)"
+    Assert (Test-Path -LiteralPath "$runner/plugins/GtaNativeSub.asi") 'pure VISE runner must install into plugins'
+    Assert (-not (Test-Path -LiteralPath "$runner/mods/GtaNativeSub.asi")) 'pure VISE runner must not install into mods'
+
+    $dualRunner = "$fixture/dual-runner"
+    New-Item -ItemType Directory -Force -Path "$dualRunner/plugins/GtaNativeSub", "$dualRunner/mods/GtaNativeSub" | Out-Null
+    Set-Content -LiteralPath "$dualRunner/xinput1_4.dll" -Value 'fixture-vise-or-opensix-proxy' -Encoding Ascii
+    Set-Content -LiteralPath "$dualRunner/vise_core.dll" -Value 'fixture-vise' -Encoding Ascii
+    Set-Content -LiteralPath "$dualRunner/ViceHook.dll" -Value 'fixture-vise-compat' -Encoding Ascii
+    Set-Content -LiteralPath "$dualRunner/mods/ViceHook.dll" -Value 'fixture-vicehook-3' -Encoding Ascii
+    Set-Content -LiteralPath "$dualRunner/plugins/GtaNativeSub.asi" -Value 'old-plugin-asi' -Encoding UTF8
+    Set-Content -LiteralPath "$dualRunner/plugins/GtaSub.asi" -Value 'old-plugin-probe' -Encoding UTF8
+    Set-Content -LiteralPath "$dualRunner/plugins/GtaNativeSub/NOTICE.txt" -Value 'GtaNativeSub 0.4.8' -Encoding UTF8
+    Set-Content -LiteralPath "$dualRunner/plugins/GtaNativeSub/config.ini" -Value '; old plugin config' -Encoding UTF8
+    Set-Content -LiteralPath "$dualRunner/plugins/OtherMod.asi" -Value 'other-plugin-mod' -Encoding UTF8
+    Set-Content -LiteralPath "$dualRunner/mods/OtherMod.asi" -Value 'other-mods-mod' -Encoding UTF8
+
+    $dual = Invoke-Setup "$package/installer/install.ps1" @{ RunnerPath = $dualRunner; GamePath = $game; Yes = $true }
+    Assert ($dual.Code -eq 0 -and $dual.Output.Contains('INSTALL_OK|')) "dual-folder auto install failed: $($dual.Output)"
+    Assert (Test-Path -LiteralPath "$dualRunner/mods/GtaNativeSub.asi") 'ViceHook mods runner must install into mods'
+    Assert (Test-Path -LiteralPath "$dualRunner/mods/GtaNativeSub/install.json") 'mods install record missing'
+    Assert ((Get-FileHash -LiteralPath "$dualRunner/mods/GtaNativeSub.asi").Hash -eq (Get-FileHash -LiteralPath "$package/GtaNativeSub.asi").Hash) 'mods install did not copy the new ASI'
+    Assert ((Get-Content -LiteralPath "$dualRunner/plugins/GtaNativeSub.asi" -Raw).Trim() -eq 'old-plugin-asi') 'dual-folder install overwrote the stale plugins copy'
+    Assert ((Get-Content -LiteralPath "$dualRunner/plugins/OtherMod.asi" -Raw).Trim() -eq 'other-plugin-mod') 'dual-folder install touched another mod in plugins'
+    Assert ((Get-Content -LiteralPath "$dualRunner/mods/OtherMod.asi" -Raw).Trim() -eq 'other-mods-mod') 'dual-folder install touched another mod in mods'
+    $dualRecord = Get-Content -LiteralPath "$dualRunner/mods/GtaNativeSub/install.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+    Assert ($dualRecord.loader_path -ieq [IO.Path]::GetFullPath("$dualRunner/mods") -and $dualRecord.loader_kind -eq 'asi') "mods install record is wrong: $($dualRecord.loader_path) / $($dualRecord.loader_kind)"
+
+    # 6Mods installs without install.json and only copies some extensions. Simulate
+    # that stale copy in mods\ and update it by runner path (no -LoaderDirectory).
+    Remove-Item -LiteralPath "$dualRunner/mods/GtaNativeSub/install.json" -Force
+    Remove-Item -LiteralPath 'HKCU:\Software\GtaNativeSubTest' -Recurse -Force -ErrorAction SilentlyContinue
+    Set-Content -LiteralPath "$dualRunner/mods/GtaNativeSub.asi" -Value 'old-mods-asi' -Encoding UTF8
+    Set-Content -LiteralPath "$dualRunner/mods/GtaNativeSub/NOTICE.txt" -Value 'GtaNativeSub 0.4.8' -Encoding UTF8
+    Set-Content -LiteralPath "$dualRunner/mods/GtaNativeSub/config.ini" -Value '; mods config' -Encoding UTF8
+    $dualUpdate = Invoke-Setup "$package/installer/reinstall.ps1" @{ RunnerPath = $dualRunner; GamePath = $game; Execute = $true; Yes = $true }
+    Assert ($dualUpdate.Code -eq 0 -and $dualUpdate.Output.Contains('REINSTALL_OK|')) "dual-folder update failed: $($dualUpdate.Output)"
+    Assert ((Get-FileHash -LiteralPath "$dualRunner/mods/GtaNativeSub.asi").Hash -eq (Get-FileHash -LiteralPath "$package/GtaNativeSub.asi").Hash) 'runner update did not update the active mods copy'
+    Assert (Test-Path -LiteralPath "$dualRunner/mods/GtaNativeSub/install.json") 'runner update did not write the mods install record'
+    Assert ((Get-Content -LiteralPath "$dualRunner/plugins/GtaNativeSub.asi" -Raw).Trim() -eq 'old-plugin-asi') 'runner update touched the stale plugins copy'
+    $dualRecord = Get-Content -LiteralPath "$dualRunner/mods/GtaNativeSub/install.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+    Assert ($dualRecord.version -eq $version -and $dualRecord.loader_path -ieq [IO.Path]::GetFullPath("$dualRunner/mods")) 'runner update wrote the wrong record'
+
+    # Explicit -LoaderDirectory still wins over the active-loader default.
+    $dualModsBefore = (Get-FileHash -LiteralPath "$dualRunner/mods/GtaNativeSub.asi").Hash
+    $explicit = Invoke-Setup "$package/installer/install.ps1" @{ RunnerPath = $dualRunner; GamePath = $game; LoaderDirectory = 'plugins'; Yes = $true }
+    Assert ($explicit.Code -eq 0) "explicit plugins install failed: $($explicit.Output)"
+    Assert ((Get-FileHash -LiteralPath "$dualRunner/plugins/GtaNativeSub.asi").Hash -eq (Get-FileHash -LiteralPath "$package/GtaNativeSub.asi").Hash) 'explicit -LoaderDirectory plugins did not update plugins'
+    Assert ((Get-FileHash -LiteralPath "$dualRunner/mods/GtaNativeSub.asi").Hash -eq $dualModsBefore) 'explicit plugins install touched the mods copy'
+    Assert ((Get-Content -LiteralPath "$dualRunner/plugins/OtherMod.asi" -Raw).Trim() -eq 'other-plugin-mod') 'explicit plugins install touched another mod'
+
+    # OpenSix-only layout: xinput1_4.dll is the OpenSix ASI loader and there is no
+    # mods\ViceHook.dll. The PE version resource is the only hint. Build a proxy
+    # fixture from the stock Windows version.dll with a patched CompanyName.
+    $openSixRunner = "$fixture/opensi-runner"
+    New-Item -ItemType Directory -Force -Path "$openSixRunner/plugins", "$openSixRunner/mods" | Out-Null
+    Set-Content -LiteralPath "$openSixRunner/vise_core.dll" -Value 'fixture-vise' -Encoding Ascii
+    Set-Content -LiteralPath "$openSixRunner/plugins/OtherMod.asi" -Value 'other-plugin-mod' -Encoding UTF8
+    Set-Content -LiteralPath "$openSixRunner/mods/OtherMod.asi" -Value 'other-mods-mod' -Encoding UTF8
+    $proxy = Join-Path $env:SystemRoot 'System32\version.dll'
+    $openSixProxy = $false
+    if (Test-Path -LiteralPath $proxy) {
+        Copy-Item -LiteralPath $proxy -Destination "$openSixRunner/xinput1_4.dll" -Force
+        $proxyBytes = [IO.File]::ReadAllBytes("$openSixRunner/xinput1_4.dll")
+        $findBytes = [Text.Encoding]::Unicode.GetBytes('Microsoft Corporation')
+        $replaceBytes = [Text.Encoding]::Unicode.GetBytes('OpenSix Corporation  ')
+        $matchedAt = -1
+        for ($i = 0; $i -le $proxyBytes.Length - $findBytes.Length; $i++) {
+            $same = $true
+            for ($j = 0; $j -lt $findBytes.Length; $j++) {
+                if ($proxyBytes[$i + $j] -ne $findBytes[$j]) { $same = $false; break }
+            }
+            if ($same) { $matchedAt = $i; break }
+        }
+        if ($matchedAt -ge 0) {
+            for ($j = 0; $j -lt $replaceBytes.Length; $j++) { $proxyBytes[$matchedAt + $j] = $replaceBytes[$j] }
+            [IO.File]::WriteAllBytes("$openSixRunner/xinput1_4.dll", $proxyBytes)
+            $openSixProxy = $true
+        }
+    }
+    if (-not $openSixProxy) { Set-Content -LiteralPath "$openSixRunner/xinput1_4.dll" -Value 'fixture-opensix' -Encoding Ascii }
+    if ($openSixProxy) {
+        $openSix = Invoke-Setup "$package/installer/install.ps1" @{ RunnerPath = $openSixRunner; GamePath = $game; Yes = $true }
+        Assert ($openSix.Code -eq 0 -and $openSix.Output.Contains('INSTALL_OK|')) "OpenSix auto install failed: $($openSix.Output)"
+        Assert (Test-Path -LiteralPath "$openSixRunner/mods/GtaNativeSub.asi") 'OpenSix proxy must install into mods'
+        Assert (-not (Test-Path -LiteralPath "$openSixRunner/plugins/GtaNativeSub.asi")) 'OpenSix proxy must not install into the inactive plugins folder'
+        Assert ($openSix.Output.Contains('OpenSix')) "OpenSix detection must be reported: $($openSix.Output)"
+        Assert ((Get-Content -LiteralPath "$openSixRunner/plugins/OtherMod.asi" -Raw).Trim() -eq 'other-plugin-mod') 'OpenSix install touched another mod in plugins'
+    } else {
+        Write-Host 'NOTE: OpenSix version-resource scenario skipped (stock version.dll CompanyName not patchable).'
     }
 
     Write-Host 'INSTALLER_FIXTURE_TEST_OK'

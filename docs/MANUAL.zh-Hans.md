@@ -119,14 +119,14 @@
 - **译文索引**：`NSR` 索引支持精确匹配、规范化匹配（标点/空白/大小写差异）、说话人变体匹配和可选模糊匹配。
 - **运行期可调**：游戏内按 F8（默认，可在面板「菜单快捷键」行自定义）打开设置面板，或从暂停菜单条目进入；开关与调参立即生效并写回 `config.ini`，无需重启。面板打开时按键由钩子拦截不会传给游戏（见「游戏内设置菜单」）。
 - **可安装可卸载**：安装前校验加载器、游戏构建、发布包完整性，复制后逐个校验 SHA-256；更新与卸载先做校验备份再送入回收站。`uninstall.ps1` / `reinstall.ps1` 默认只**预演**，必须加 `-Execute` 才真正改动文件；`安装.bat` 向导则在确认摘要后才写入。
-- **构建即测试**：`build.ps1 -Test` 编译插件并跑单元测试与八组端到端集成测试。
+- **构建即测试**：`build.ps1 -Test` 编译插件并跑单元测试与九组端到端集成测试（含 `--bridge-bundle` 的 6Mods 布局）。
 
 ## 环境要求
 
 | 项目 | 要求 |
 | --- | --- |
 | 系统 | Windows 10/11 x64 |
-| 加载器 | VISE 主机（如 Vodka 系 runner 的 `plugins\`）、ViceHook / AudacityHook（`mods\`）、ScriptHook VI（`mods\GtaNativeSub\`），或任意代理 DLL ASI 加载器（0.5.0 起无宿主自举）；安装向导自动识别，也可用 `-LoaderDirectory` 指定 |
+| 加载器 | VISE 主机（如 Vodka 系 runner 的 `plugins\`）、ViceHook / AudacityHook（`mods\`）、ViceHook 3.x / OpenSix（含 6Mods，装到 `mods\`）、ScriptHook VI（`mods\GtaNativeSub\`），或任意代理 DLL ASI 加载器（0.5.0 起无宿主自举）；安装向导按当前实际生效的加载器自动识别，也可用 `-LoaderDirectory` 指定 |
 | 游戏 | `<游戏目录>\game\game_scarlett_master.exe`，且 PE 时间戳与 `profiles` 中的 profile 一致 |
 | 宿主能力 | 字幕 hook 必需；`keyboard`（面板快捷键与面板按键）与 `pause_menu`（暂停菜单入口）用于设置菜单，缺失只影响界面，不影响替换。设置面板和音频字幕（默认 `caption_render=overlay`）均由插件自绘的分层窗口渲染，不依赖宿主 `overlay_draw` |
 | 字体 | 游戏需具备中文字形，否则译文显示为方块 |
@@ -141,10 +141,10 @@
     runtime\       便携 Python 3.12 运行时
     tools\native_subtitles_worker.py   音频字幕 worker
     gamesub\       探针解析模块（probe_speech / probe_music / probe_catalog / probe_state）
-    worker_assets\ 字幕包（gtasub_subs.pack.sqlite）、catalog.vsc、probe_map.sqlite、radio_stations.json
+    worker_assets\ 字幕包（gtasub_subs.pack.sqlite）、catalog.vsc、probe_map.sqlite、radio_stations.json、worker_bundle.txt
 ```
 
-插件按 ASI 所在目录定位自己的配置、译文库、profile 与 `AudioProbe.*`，所以这段相对结构不能改；`GtaSub.asi` 必须和 `GtaNativeSub.asi` 放在同一层。
+插件按 ASI 所在目录定位自己的配置、译文库、profile 与 `AudioProbe.*`，所以这段相对结构不能改；`GtaSub.asi` 必须和 `GtaNativeSub.asi` 放在同一层。`worker_assets\worker_bundle.txt` 是与 `tools\` + `gamesub\` 等价的 Python zipapp worker：安装器布局优先用 `.py` 文件，6Mods 等只复制数据文件的安装布局会自动改用 bundle（`caption bridge: worker layout=bundle`）。
 
 ## 安装
 
@@ -163,7 +163,7 @@ GtaNativeSub-0.5.2-scarlett-6AF783D4/
     runtime\            便携 Python 3.12 运行时
     tools\native_subtitles_worker.py  update_checker.py
     gamesub\probe_*.py
-    worker_assets\      gtasub_subs.pack.sqlite / catalog.vsc / probe_map.sqlite / radio_stations.json
+    worker_assets\      gtasub_subs.pack.sqlite / catalog.vsc / probe_map.sqlite / radio_stations.json / worker_bundle.txt
   installer\
     setup.ps1  engine.ps1  discover.ps1  ui.ps1     安装向导（安装 / 更新 / 修复 / 移动 / 卸载）
     install.ps1  uninstall.ps1  reinstall.ps1      命令行入口
@@ -179,11 +179,12 @@ GtaNativeSub-0.5.2-scarlett-6AF783D4/
 双击包目录里的 `安装.bat`（或 `Install.bat`）。向导按 Windows 显示语言选择界面语言（简体 / 繁体中文、英语、日语、韩语、俄语、西班牙语、葡萄牙语、法语、德语、意大利语、波兰语；启动时输入 `L` 可改），然后：
 
 1. **扫描**：游戏目录（命令行参数 → 环境变量 → 运行中进程 → Windows 最近运行记录 → 启动器配置文件如 VODKA 的 `launcher-config.json` → 快捷方式 → Steam / Epic / Rockstar 库 → 常见目录名 → 限时全盘搜索）、可用的加载点（VISE `plugins\`、ViceHook / LARP `mods\`、ScriptHook VI `mods\GtaNativeSub\`、代理 DLL）和已安装的 GtaNativeSub（0.4.x ～ 0.5.x 的安装记录、注册表记录、全盘 `GtaNativeSub.asi`）。
-2. **显示结果**：游戏、启动器与加载器候选（按证据打分排序，已安装的位置会标注版本）。
-3. **选择**：只有一个候选时直接使用；多个候选时列出编号让你选，也可以浏览文件夹或手动输入路径。
-4. **操作前检查**：发布包完整性、加载器、游戏版本（PE 时间戳 `0x6AF783D4` 或函数序言）、磁盘空间、目录写权限、游戏与启动器已关闭、PowerShell 版本。
-5. **操作摘要**：要做什么、写到哪个目录、备份放在哪里，确认 `Y` 后才执行。
-6. **执行**：逐文件复制并校验 SHA-256（库文件 → `GtaSub.asi` → `GtaNativeSub.asi` 最后写入，失败自动回滚），写入 `install.json`（schema 2：每个文件的路径 / SHA-256 / 大小）和注册表 `HKCU\Software\GtaNativeSub\Installs`，并把卸载程序复制到 `<loader>\GtaNativeSub\uninstall.bat`。
+2. **判断活动加载器**：如果 runner 根目录的代理 DLL 版本信息是 OpenSix，或存在 `mods\ViceHook.dll`（ViceHook 3.x / 6Mods 的加载方式），`mods\` 排在 `plugins\` 前面并标为 `active loader`；此时残留的 `vise_core.dll` / `plugins\` 会标为 `VISE inactive`。纯 VISE 仍优先 `plugins\`。已存在的旧安装不会压过实际生效的加载器；显式 `-LoaderDirectory` 始终优先。
+3. **显示结果**：游戏、启动器与加载器候选（按活动加载器与证据打分排序，已安装的位置会标注版本）。
+4. **选择**：只有一个候选时直接使用；多个候选时列出编号让你选，也可以浏览文件夹或手动输入路径。
+5. **操作前检查**：发布包完整性、加载器、游戏版本（PE 时间戳 `0x6AF783D4` 或函数序言）、磁盘空间、目录写权限、游戏与启动器已关闭、PowerShell 版本。
+6. **操作摘要**：要做什么、写到哪个目录、备份放在哪里，确认 `Y` 后才执行。
+7. **执行**：逐文件复制并校验 SHA-256（库文件 → `GtaSub.asi` → `GtaNativeSub.asi` 最后写入，失败自动回滚），写入 `install.json`（schema 2：每个文件的路径 / SHA-256 / 大小）和注册表 `HKCU\Software\GtaNativeSub\Installs`，并把卸载程序复制到 `<loader>\GtaNativeSub\uninstall.bat`。
 
 命令行同样可用（`install.ps1`、`uninstall.ps1`、`reinstall.ps1` 是 `setup.ps1` 的薄封装，参数原样转交）：
 
@@ -191,10 +192,10 @@ GtaNativeSub-0.5.2-scarlett-6AF783D4/
 # 先看预演：会校验加载器、游戏构建、发布包完整性，并列出将写入的路径
 .\installer\install.ps1 -RunnerPath "<Vodka 目录>" -GamePath "<游戏目录>" -DryRun
 
-# 确认无误后正式安装（VISE 的 plugins 目录）
+# 确认无误后正式安装（自动跟随当前活动加载器：VISE → plugins，ViceHook / OpenSix → mods）
 .\installer\install.ps1 -RunnerPath "<Vodka 目录>" -GamePath "<游戏目录>"
 
-# ViceHook / LARP 原生 mods 目录
+# 显式指定 ViceHook / LARP 原生 mods 目录（自动检测不正确时使用）
 .\installer\install.ps1 -RunnerPath "<Vodka 目录>" -GamePath "<游戏目录>" -LoaderDirectory mods
 
 # 无人值守：接受自动检测到的默认选择
@@ -217,6 +218,12 @@ GtaNativeSub-0.5.2-scarlett-6AF783D4/
 
 日志写到 `%LOCALAPPDATA%\GtaNativeSub\logs\setup-<时间>.log`。成功时输出哨兵 `INSTALL_OK|<asi 路径>`、`REINSTALL_OK|<备份目录>`、`UNINSTALL_OK|<备份目录>`，失败时退出码为 1。
 
+### 6Mods / OpenSix 安装
+
+6Mods（OpenSix 生态）把 Mod 装到 `<runner>\mods\`，由 `mods\ViceHook.dll`（或 OpenSix 代理）加载同目录 `.asi`。它按 `skip_script` / `skip_source` / `skip_archive` 跳过全部 `.py`、`installer\` 和普通压缩包，所以只复制数据文件；发布包因此带 `worker_assets\worker_bundle.txt`（Python zipapp）。插件在 `.py` 布局不完整时自动用 bundle 启动音频字幕 worker，无需手动补 `tools\` / `gamesub\`。
+
+如果之前用旧安装器装进了 `plugins\`（但当前实际加载的是 `mods\`），F8 会完全没反应而日志也不会出现。重新运行修复后的 `安装.bat`，它会优先更新 `mods\`；也可以先运行 `.\installer\uninstall.ps1 -RunnerPath "<runner>" -LoaderDirectory plugins -Execute` 清理旧副本。6Mods 安装不含 `installer\`、`uninstall.bat`、`tools\update_checker.py`，游戏内「更新」页在这种布局下不可用；需要更新时用包内 `Update.bat` / 6Mods 自身，或改用安装器管理。安装器更新不会自动删除另一加载点的旧副本，必要时用 `-All` 或显式 `-LoaderDirectory` 清理。
+
 ## 卸载
 
 ```powershell
@@ -238,7 +245,7 @@ GtaNativeSub-0.5.2-scarlett-6AF783D4/
 | 参数 | 作用 |
 | --- | --- |
 | `-Execute` | 真正执行；不加只预演 |
-| `-LoaderDirectory` | 加载器目录，默认 `plugins`；ViceHook mods 安装传 `mods` |
+| `-LoaderDirectory` | 显式指定加载器目录；不传时操作当前活动加载器（VISE `plugins\` / ViceHook、OpenSix `mods\`），显式写 `plugins` 或 `mods` 可强制指定 |
 | `-BackupDirectory` | 指定备份目录，默认 `<loader>\.disabled\GtaNativeSub-<版本>-uninstall-backup-<时间戳>` |
 | `-KeepBackups <n>` | 保留最近 n 份备份，其余送入回收站 |
 | `-IncludeLogs` | 一并处理 `<loader>\GtaNativeSub.log` |
@@ -438,8 +445,9 @@ outline_color_police_report=#000000
 | `native subtitle hook installed` | hook 安装成功 |
 | `subtitle manager source: getter_rva=0x... slot_rva=0x...` | profile `[subtitle]` 解析到的管理器来源（缺失/越界时另有 `ignored` 日志） |
 | `caption manager: getter=... slot=... initial=0x...` | 桥接启动时管理器查找结果（`initial=0x0` 表示当时槽位尚空，之后每条字幕会重新解析） |
+| `caption bridge: worker layout=files\|bundle path=...` | worker 采用的布局：`files` = `tools\native_subtitles_worker.py` + `gamesub\`；`bundle` = `worker_assets\worker_bundle.txt`（6Mods 等只复制数据文件的安装） |
 | `caption bridge started: pid=... state=... queue=... worker_log=...` | 音频字幕 worker 已启动（日志在 `GtaNativeSub\bridge_worker.log`） |
-| `caption bridge not started: missing ...` | 桥接缺少运行时/数据文件，按提示补装 |
+| `caption bridge not started: missing ...` | 桥接缺少运行时/数据文件，按提示补装；worker 缺失时会同时提示 `.py` 与 `worker_assets\worker_bundle.txt` 路径 |
 | `bridge caption #N kind=... category=... dur=... source=overlay speaker="..." text="..."` | 默认自绘模式下的一条音频字幕已交给插件覆盖层（按该分类配置的位置/配色绘制；`kind` 为 music / radio / npc / police，`category` 为翻译库分类键：radio / music / npc / police / military / police_report） |
 | `caption bridge: category <名称> disabled; skipped=... kind=...` | 该分类在设置里被关闭，字幕被丢弃（不会进入自绘或原生队列；仅在首条及每 50 条记录一次） |
 | `bridge caption #N kind=radio dur=... source=native manager=0x... ret=... speaker="..." text="..."` | `caption_render=native` 时某条音频字幕已原生入队（`ret` 为 `subtitle_add` 返回值；实际送入游戏的是 `说话人: 文本`，`speaker` 为空时即 `text`） |
@@ -458,10 +466,11 @@ outline_color_police_report=#000000
 
 常见问题：
 
-- **字幕没变化**：先看 `stats`。`calls` 为 0 说明函数没被调用（profile/RVA 不对）；`calls` 有值但 `replaced` 恒为 0，多为未命中译文或调用方被过滤。
-- **没有音频字幕**：确认 `<loader>\GtaSub.asi` 存在，进游戏后同目录出现 `AudioProbe.state / .speech / .lookups`；再看 `GtaNativeSub.log` 里有没有 `caption bridge started`、`bridge caption #... source=overlay`（默认）或 `source=native`（原生模式）与 `stats ... | bridge overlay=... native=... failed=...`，以及 `GtaNativeSub\bridge_worker.log` 的 `[worker] init` / `emit` / `ticks=` 心跳。若日志出现 `category <名称> disabled`，说明该分类在面板「分类」页里被关闭，重新打开即可。自绘模式下若字幕出现但位置/颜色不对，按 F8 到「位置」页调范围，到「分类」页用 ←→ 改位置、按 Enter 进入该分类样式页调字号与三色；原生模式下 `native` 为 0 而 `failed` 增长时看 `dropped caption` 与 `manager=` 日志：多为管理器槽为空/指针异常（profile `[subtitle]` 与当前游戏构建不符）；worker 心跳正常但无 `emit` 时，多为当前播放的音乐/电台条目不在字幕包中（如尚未收录的歌曲）或尚未到首句台词时间。
+- **字幕没变化**：先看 `stats`。`calls` 为 0 表示当前会话还没有调用到 `subtitle_add`：如果只是在开车、听电台、逛衣柜或训练器里（没有剧情对白/过场/电话等原生对白），这是正常的，触发一次剧情对白后再看；若对白期间仍是 0，才需要排查 profile/RVA 或其它模块的 hook 冲突。`calls` 有值但 `replaced` 恒为 0，多为未命中译文或调用方被过滤；临时把 `config.ini` 的 `log_matches=1` 打开可看到逐条 `MATCH` / `MISS`。当前构建的 `subtitle_add`（`game+0x27F76F0`）与字幕管理器（`game+0xAB83DC8`）已由 ViceHook 自身的 pattern 日志独立验证，不需要为 `calls=0` 改 profile。
+- **没有音频字幕**：确认 `<loader>\GtaSub.asi` 存在，进游戏后同目录出现 `AudioProbe.state / .speech / .lookups`；再看 `GtaNativeSub.log` 里有没有 `caption bridge: worker layout=...`、`caption bridge started`、`bridge caption #... source=overlay`（默认）或 `source=native`（原生模式）与 `stats ... | bridge overlay=... native=... failed=...`，以及 `GtaNativeSub\bridge_worker.log` 的 `[worker] init` / `emit` / `ticks=` 心跳。若出现 `caption bridge not started: missing ...`，按提示确认是安装器布局（`tools\` + `gamesub\`）还是 6Mods 布局（`worker_assets\worker_bundle.txt`）；6Mods 的发布包应已包含 bundle。若日志出现 `category <名称> disabled`，说明该分类在面板「分类」页里被关闭，重新打开即可。自绘模式下若字幕出现但位置/颜色不对，按 F8 到「位置」页调范围，到「分类」页用 ←→ 改位置、按 Enter 进入该分类样式页调字号与三色；原生模式下 `native` 为 0 而 `failed` 增长时看 `dropped caption` 与 `manager=` 日志：多为管理器槽为空/指针异常（profile `[subtitle]` 与当前游戏构建不符）；worker 心跳正常但无 `emit` 时，多为当前播放的音乐/电台条目不在字幕包中（如尚未收录的歌曲）或尚未到首句台词时间。
 - **出现方块**：游戏字体缺中文字形。
-- **按 F8 没反应 / 面板不出现**：先确认没有改过 `menu_hotkey`（「面板 → 菜单快捷键」行显示当前键名，日志 `settings panel: keyboard registered (hotkey ...)` 也会写出）；按了被保留的键（方向键/Enter/Esc/Backspace/Tab/修饰键/鼠标键）不会被绑定。日志出现 `settings panel: keyboard is unavailable` 表示宿主未提供 `keyboard` 能力，面板绘制不再依赖宿主 `overlay_draw`。
+- **按 F8 没反应 / 面板不出现**：先确认插件是否真的被加载——按下面的「日志在哪个加载点」检查。没有 `GtaNativeSub.log` 或日志里只有旧会话，说明装到了不会被当前加载器读取的目录（常见于 VODKA + ViceHook/6Mods 机器上残留的 `plugins\`）；用修复后的安装向导重装到 `mods\`。然后确认没有改过 `menu_hotkey`（「面板 → 菜单快捷键」行显示当前键名，日志 `settings panel: keyboard registered (hotkey ...)` 也会写出）；按了被保留的键（方向键/Enter/Esc/Backspace/Tab/修饰键/鼠标键）不会被绑定。日志出现 `settings panel: keyboard is unavailable` 表示宿主未提供 `keyboard` 能力，面板绘制不再依赖宿主 `overlay_draw`。
+- **日志在哪个加载点**：VISE 用 `<runner>\plugins\GtaNativeSub.log`；ViceHook 3.x / OpenSix / 6Mods 用 `<runner>\mods\GtaNativeSub.log`。VODKA 的 `launcher.log` 会写 `Mod GtaNativeSub: left to ViceHook.dll`、`Mod GtaNativeSub loaded` 等加载记录，可据此判断。安装器现在按这个活动加载器排序；显式 `-LoaderDirectory plugins` 仍可强制旧行为。
 - **按了面板快捷键但游戏里也触发了操作，或面板打不开**：面板打开时会安装键盘钩子，只拦截面板自己使用的按键（方向键、Enter、Esc、Backspace、Tab、当前快捷键）并交给面板，其余按键照常传给游戏；若钩子安装失败（安全软件拦截等）按键仍会传给游戏。若菜单快捷键与游戏内常用键冲突，可在面板里换一个键。
 - **面板里 Enter/Esc 没反应、长按松手还在动**：这是 0.4.7 的已知问题（钩子误把指针位当作重复标志），0.4.8 已修复：按住状态与松开事件分别跟踪，松手立即停止；若仍遇到请查看日志里 `overlay: keyboard capture hook installed` / `failed` 记录。
 - **「翻译语言」行只有一项 / 切不动**：插件只列出 `GtaNativeSub\data\*.nsr` 中的译文库，请确认其他语言的 `.nsr` 文件已放进 `data` 目录且文件头元数据带正确的 `locale`。
@@ -471,7 +480,7 @@ outline_color_police_report=#000000
 需要 Visual Studio C++ x64 工具链（`vswhere` 能定位到 `vcvars64.bat`）。
 
 ```powershell
-# 编译 + 单元测试 + 八组集成测试（含音频字幕桥端到端）
+# 编译 + 单元测试 + 九组集成测试（含 6Mods bundle 布局与音频字幕桥端到端）
 .\build.ps1 -Test
 
 # 只编译
@@ -480,14 +489,14 @@ outline_color_police_report=#000000
 # 只跑单元测试
 .\build.ps1 -TestOnly
 
-# 组装发布包（需先构建；已存在同名 zip 会拒绝）
+# 组装发布包（需先构建；会生成 worker_assets\worker_bundle.txt 并写入 SHA256SUMS；已存在同名 zip 会拒绝）
 .\installer\package.ps1
 
 # 容器桥接 worker 的独立 Python 测试
 .\runtime\python.exe tests\test_bridge.py
 ```
 
-产物：`dist\GtaNativeSub.asi`；发布包：`dist\GtaNativeSub-<版本>-scarlett-6AF783D4.zip`。
+产物：`dist\GtaNativeSub.asi`；发布包：`dist\GtaNativeSub-<版本>-scarlett-6AF783D4.zip`。`build.ps1` 在 repo 已有 `runtime\`、`worker_assets\` 时会自动生成 `worker_assets\worker_bundle.txt` 供 `--bridge-bundle` 测试；`installer\package.ps1` 会把它生成到发布包的 `GtaNativeSub\worker_assets\` 并加入校验清单。
 
 构建参数：`/std:c++17 /O2 /MT /W4`，静态链接运行库，无外部依赖（MinHook 已内置在 `third_party`）。
 
@@ -508,12 +517,12 @@ src/
 gamesub/          音频探针解析模块（probe_speech / probe_music / probe_catalog / probe_state）
 runtime/          便携 Python 3.12 运行时（含 sqlite3，随包分发）
 worker_assets/    字幕包 gtasub_subs.pack.sqlite、catalog.vsc、probe_map.sqlite、radio_stations.json（不入库，随包分发）
-tools/            native_subtitles_worker.py（音频字幕 worker）、update_checker.py（版本检查与两阶段更新器）、inspect_game.py、build_translation_map.py、build_full_pack.py
+tools/            native_subtitles_worker.py（音频字幕 worker）、update_checker.py（版本检查与两阶段更新器）、build_worker_bundle.py（打成 6Mods 可复制的 worker_bundle.txt zipapp）、inspect_game.py、build_translation_map.py、build_full_pack.py
 data/             译文库（zh-Hans.nsr，不入库，见译文库一节）
 profiles/         每个游戏构建一个 .ini（身份 + 函数 RVA + 首字节 + 调用方）
 tests/
   test_text_index.cpp     索引与匹配单元测试
-  test_integration.cpp    八组端到端集成测试（真实 ASI + 伪造 VISE 宿主，含 --bridge / --overlay-caption / --menu / --no-manager）
+  test_integration.cpp    九组端到端集成测试（真实 ASI + 伪造 VISE 宿主，含 --bridge / --bridge-bundle / --overlay-caption / --menu / --no-manager）
   test_bridge.py          音频 worker 端到端测试（music/radio/npc/police/dispatch 与说话人标签）
   test_installer.ps1      安装/卸载/重装夹具测试（临时目录，不碰真实游戏）
   test_build_translation_map.py  译文库构建测试
@@ -566,10 +575,11 @@ manager_slot_rva=0x0AB83DC8     ; 全局槽 *(uint64_t*)，getter 为空时的�
 | `--menu` | F8 打开自绘面板（F9 不再打开；中文文案，徽章显示当前版本号，五个页面标签「通用\|分类\|位置\|面板\|更新」）；打开时输入捕获已生效、关闭后释放；**吞键策略**（面板打开时方向键/Enter/Esc/Backspace/Tab/F8 吞掉，WASD/K/空格/F1 放行；捕获新快捷键时任意键都吞；关闭后不吞）；**按键松开即停**（按住 → 重复 → 抬起后继续发送带 REPEAT 的过期事件也不改变数值，`held=` 状态跟踪）；Tab / Shift+Tab 切页并记住各页光标；通用页开关实时生效；位置页五项范围调整（`top_y/bottom_y/side_y/side_width/side_inset`）；分类页摘要「位置 · 字号」与 ←→ 位置切换，Enter 进入样式页（显示开关、位置、字号、说话人/正文/描边颜色）实时生效并回写 `config.ini`、不影响其他分类，Esc 从样式页只返回分类列表，返回行同样可用，配置回写保留注释/未知键；面板页显示语言循环、翻译语言切换 en-US / zh-Hans（译文索引、实际文本、`locale`/`database` 与自动面板语言同步）、快捷键捕获（保留键含 Tab 被忽略、捕获中全吞、Esc 取消、改绑 `K` 后吞键策略跟随、F8 失效而 `K` 开关面板、再改回 `F8` 并写回）；重新加载、恢复默认设置、关闭面板行；暂停菜单进入与 Esc 退出、关闭后停止显示；**更新页与确认页**（注入模拟版本状态，断言 `本地 → 远端`、是/否确认页、Esc 取消、「是」触发下载器并回显离线状态） |
 | `--menu-en` | 字幕库 `locale=en-US` 时面板自动显示英文（标题、四个标签、通用/分类/位置/面板页文案、分类摘要 `Top · 100%`、底部提示，默认快捷键 F8、翻译语言显示 `English (en-US)`），分类样式页英文文案与色块，Esc 返回分类列表；手动切换显示语言为简体/繁體中文并回到 `auto` 后恢复英文，校验 `menu_language` 写回；再在「翻译语言」行把译文库切到 zh-Hans（面板随 `auto` 变中文、实际译文变中文、`locale/database` 写回）并切回 en-US |
 | `--bridge` | `caption_render=native` 且不调用真实 `subtitle_add` 模拟实机：桥接经 profile `[subtitle]` getter 解析假管理器，真实启动便携 Python worker，写入探针夹具后依次收到 music / radio / NPC / police 四类原生字幕，校验管理器、入队参数（含电台名 / `警员: ` 说话人前缀）与队列的 `speaker` 字段 |
+| `--bridge-bundle` | 6Mods 布局（只有 `runtime\` + `worker_assets\`，没有 `tools\` / `gamesub\`）：bridge 回退到 `worker_assets\worker_bundle.txt`（zipapp），日志出现 `worker layout=bundle`，仍能产出音频字幕 |
 | `--no-manager` | 原生模式 + 管理器 getter/槽位均为空：worker 产出的 radio / music / dispatch 字幕被直接丢弃（`dropped caption (no native subtitle manager)`），不调用 `subtitle_add`、不绘制覆盖层字幕条，`bridge_worker.log` 正常生成 |
 | `--overlay-caption` | 默认自绘模式：从 `config.ini` 读取位置范围、各分类独立的开关/位置/字号/三色并校验生效（含旧版全局 `caption_scale/speaker_color/text_color/outline_color` 作为缺省回退、radio/police 独立覆盖、music 隐藏、radio 左侧、police 右侧等）；无需字幕管理器（getter/槽位为 0），worker 产出的 radio / police 字幕进入自绘渲染器（日志 `source=overlay`、带独立说话人），被隐藏分类的 music 字幕被跳过并记录 `category music disabled`，`subtitle_add` 始终未被调用 |
 | `tests/test_bridge.py` | 音频 worker 端到端：电台主持人、音乐歌词、附近路人、警用调度字幕、非空间化调度语音（lookup 流与 pack 兜底），并校验电台名 / `调度员` / `警员` / `空中调度` 说话人标签（歌词与路人无标签） |
-| `tests/test_installer.ps1` | 安装拒绝覆盖、重装做校验备份并清理旧版 GtaSub、卸载移除目标、`-LoaderDirectory mods` 安装/卸载 |
+| `tests/test_installer.ps1` | 安装拒绝覆盖、重装做校验备份并清理旧版 GtaSub、卸载移除目标、`-LoaderDirectory mods` 安装/卸载；VODKA + ViceHook/OpenSix 双目录时自动选 `mods\`（不误删其它 mod、不覆盖旧 `plugins\` 副本）、纯 VISE 仍选 `plugins\`、显式 `-LoaderDirectory` 优先 |
 
 集成测试用一个伪造的 VISE 宿主加载真实 ASI，覆盖 ABI 检查、hook、绘制回调与配置往返。安装器测试全部在 `.temp` 下的临时目录里进行；它同样受"游戏/启动器运行中禁止操作"的限制，跑之前先关掉启动器。
 
@@ -596,6 +606,7 @@ manager_slot_rva=0x0AB83DC8     ; 全局槽 *(uint64_t*)，getter 为空时的�
 - **字幕包未收录的歌曲**：当前播放曲目若不在 `worker_assets` 的 `track_data(cat='music')` 中（例如部分电台曲目），不会产生歌词字幕；这属于数据覆盖范围，需等字幕包更新。
 - **真实电台主持人台词**：只有当前电台处于 `radio_stations.json` 且流号命中电台 cue 时才会显示；其余环境广播/调度语音按警频调度处理（`kind=police`）。
 - **音频字幕依赖探针**：`GtaSub.asi` 必须在 `GtaNativeSub.asi` 同目录运行并写出 `AudioProbe.*`；只装 `GtaNativeSub.asi` 时音频桥会记录缺少状态文件并跳过。
+- **6Mods / OpenSix 布局的能力边界**：6Mods 只复制数据文件，不复制 `installer\`、`tools\*.py` 与 `gamesub\*.py`；音频字幕由随包 `worker_assets\worker_bundle.txt` 兜底，但游戏内「更新」页与随 Mod 安装的 `uninstall.bat` 在这种布局下不可用（用 6Mods 或包内 `Update.bat` / `安装.bat` 管理）。安装器布局包含完整脚本，所有功能可用。
 - **只显示 8 米内路人闲聊**：可用环境变量 `GAMESUB_NPC_DIST` 调整（`<=0` 不限制）。
 - **面板打开时的按键拦截范围**：只吞面板自己使用的按键（方向键、Enter、Esc、Backspace、Tab、当前快捷键；重绑快捷键捕获期间吞全部按键），其余按键（WASD、字母、空格等）照常传给游戏；仅当游戏窗口在前台且未按 Ctrl/Alt 时才吞（修饰键本身与 Alt+F4 / Alt+Tab / Ctrl+… 系统或游戏快捷键始终放行）；Win 键组合与输入法组字不在拦截范围内。若 `WH_KEYBOARD_LL` 安装失败（例如被安全软件拦截），面板仍可操作但按键会同时传给游戏，此时建议从暂停菜单进入。
 - **自定义快捷键的限制**：可绑定 F1–F24、A–Z、0–9、小键盘、空格、Insert/Delete/Home/End/PageUp/PageDown、锁定键、符号键（不支持组合键）；鼠标键、纯修饰键、方向键、Enter、Esc、Backspace、Tab 为面板保留键，不能绑定。

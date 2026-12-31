@@ -36,7 +36,7 @@ A Simplified Chinese localisation mod for the **unofficial PC port of GTA VI**. 
 2. **Double-click `Install.bat`** in the extracted folder. The setup wizard speaks your Windows language (Simplified / Traditional Chinese, English, Japanese, Korean, Russian, Spanish, Portuguese, French, German, Italian, Polish) and looks for:
 
    - **The game folder**: running processes, Windows recent-program lists, launcher configuration files (for example VODKA's `launcher-config.json`), shortcuts, Steam / Epic / Rockstar libraries, common folder names and a time-limited disk search;
-   - **Places it can install to**: the VISE `plugins\` folder, the ViceHook / LARP `mods\` folder, ScriptHook VI's `mods\GtaNativeSub\`, or a proxy DLL in the game folder;
+   - **Places it can install to**: the VISE `plugins\` folder, the ViceHook / LARP / OpenSix `mods\` folder, ScriptHook VI's `mods\GtaNativeSub\`, or a proxy DLL in the game folder. When the runner's proxy DLL is OpenSix or `mods\ViceHook.dll` exists, the wizard ranks `mods\` as the active loader and does not mistake a leftover VISE `plugins\` folder for the install target;
    - **Existing installs**: every release from 0.4.x to 0.5.x is recognised, including old install records and registry entries.
 
    The wizard lists what it found, runs its pre-flight checks (package integrity, game build, free space, write permission, game closed) and only starts copying **after you confirm**. Every item can be changed by picking a folder manually.
@@ -57,7 +57,9 @@ A Simplified Chinese localisation mod for the **unofficial PC port of GTA VI**. 
 
 Full launcher matrix, environment variables and conflict notes: [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md).
 
-4. Start the game and press **F8**. Seeing the panel and translated dialogue means the install is good. To confirm the audio caption bridge is running, check `<loader>\GtaNativeSub.log` for `loader=...`, `profile=...`, `translation map loaded` and `caption bridge started`.
+4. Start the game and press **F8**. Seeing the panel and translated dialogue means the install is good. To confirm the audio caption bridge is running, check `loader=...`, `profile=...`, `translation map loaded`, `caption bridge: worker layout=...` and `caption bridge started` in `<runner>\plugins\GtaNativeSub.log` for VISE or `<runner>\mods\GtaNativeSub.log` for ViceHook / OpenSix / 6Mods. A 6Mods install uses the bundled `worker_assets\worker_bundle.txt` (`layout=bundle`); you do not need to copy `tools\*.py` by hand.
+
+> **VODKA + ViceHook / 6Mods users**: a VODKA folder can still contain `vise_core.dll` and `plugins\` while the active loader is `mods\`. The fixed `Install.bat` / `install.ps1 -Yes` updates `mods\` automatically; if an older installer put the mod in `plugins\` and pressing F8 did nothing, run `Install.bat` again (the stale copy can be removed with `.\installer\uninstall.ps1 -LoaderDirectory plugins -Execute`). 6Mods 0.6.0 copies `worker_assets\worker_bundle.txt`, so the audio caption bridge starts there as well.
 
 > Manual copying also works, but the layout must be preserved: `GtaSub.asi` sits beside `GtaNativeSub.asi`, and the `GtaNativeSub\` folder sits beside both.
 

@@ -19,10 +19,13 @@ using SubtitleManagerGetter = uint64_t (*)();
 
 // Starts the audio caption bridge (radio / music / NPC / police captions).
 //
-// The bridge runs tools\native_subtitles_worker.py with the bundled Python
-// runtime, watches AudioProbe.state / .speech / .lookups written by the
-// AudioProbe ASI (GtaSub.asi), tails caption_queue.jsonl and presents every
-// caption according to `live->caption_render`:
+// The bridge runs the worker with the bundled Python runtime, watching
+// AudioProbe.state / .speech / .lookups written by the AudioProbe ASI
+// (GtaSub.asi), tailing caption_queue.jsonl and presenting every caption
+// according to `live->caption_render`. The worker is either the plain
+// tools\native_subtitles_worker.py + gamesub layout (installer copy) or, when
+// restricted mod managers skip the Python sources, the zipapp shipped as
+// worker_assets\worker_bundle.txt:
 //   kCaptionOverlay (default) - drawn by the plugin's own native-style layered
 //     overlay (bold outlined text, coloured speaker) at the configurable
 //     position/colours from `live`; no subtitle manager is needed.

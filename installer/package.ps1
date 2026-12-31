@@ -60,6 +60,15 @@ Copy-Item -Path "$repo/gamesub/*.py" -Destination "$package/GtaNativeSub/gamesub
 foreach ($name in $bridgeAssets) {
     Copy-Item -LiteralPath "$repo/worker_assets/$name" -Destination "$package/GtaNativeSub/worker_assets/$name"
 }
+# Restricted mod managers (6Mods / OpenSix) copy data files but skip every .py
+# source, which would leave the audio caption bridge without its worker. Ship
+# the same worker and probe modules as a zipapp that the bundled python.exe
+# runs straight from worker_assets\worker_bundle.txt.
+$workerBundle = "$package/GtaNativeSub/worker_assets/worker_bundle.txt"
+& "$repo/runtime/python.exe" "$repo/tools/build_worker_bundle.py" --root "$repo" --output $workerBundle
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $workerBundle -PathType Leaf)) {
+    throw 'Worker bundle could not be built.'
+}
 foreach ($name in @('LICENSE', 'LICENSE-TRANSLATIONS.md', 'NOTICE.txt')) {
     Copy-Item -LiteralPath (Join-Path $repo $name) -Destination "$package/$name"
     Copy-Item -LiteralPath (Join-Path $repo $name) -Destination "$package/source/$name"
@@ -84,6 +93,7 @@ foreach ($relative in @('GtaNativeSub.asi', 'GtaSub.asi', 'GtaNativeSub/config.i
                         'GtaNativeSub/runtime/python.exe',
                         'GtaNativeSub/tools/native_subtitles_worker.py',
                         'GtaNativeSub/gamesub/probe_speech.py',
+                        'GtaNativeSub/worker_assets/worker_bundle.txt',
                         'GtaNativeSub/worker_assets/gtasub_subs.pack.sqlite')) {
     $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $package $relative)).Hash.ToLowerInvariant()
     $checksums += "$hash  $relative"

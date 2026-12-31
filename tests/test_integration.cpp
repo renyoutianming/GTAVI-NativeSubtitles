@@ -671,12 +671,62 @@ const char kNpcNeedle[] = "\xe5\x90\xac\xe6\x88\x91\xe8\xaf\xb4";
 const char kPoliceNeedle[] = "\xe6\x8a\x8a\xe6\x89\x8b\xe4\xb8\xbe\xe8\xb5\xb7\xe6\x9d\xa5";
 const char kDispatchNeedle[] = "\xe5\xab\x8c\xe7\x8a\xaf\xe4\xbd\x93\xe5\x9e\x8b\xe9\xad\x81\xe6\xa2\xa7";
 
+// Mirrors the tooling tree left by 6Mods / OpenSix: runtime and worker_assets
+// (including worker_bundle.txt) are present, while tools/ and gamesub/ were
+// skipped because they only contain .py sources. Files are hard-linked when
+// possible so the fixture does not copy the ~300 MB caption pack.
+bool LinkOrCopyTree(const std::filesystem::path& source, const std::filesystem::path& destination) {
+    std::error_code ec;
+    std::filesystem::create_directories(destination, ec);
+    if (ec) return false;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(
+             source, std::filesystem::directory_options::skip_permission_denied, ec)) {
+        if (ec) return false;
+        const auto relative = entry.path().lexically_relative(source);
+        if (relative.empty()) continue;
+        const auto target = destination / relative;
+        if (entry.is_directory(ec)) {
+            std::filesystem::create_directories(target, ec);
+            if (ec) return false;
+            continue;
+        }
+        if (!entry.is_regular_file(ec)) continue;
+        std::filesystem::create_directories(target.parent_path(), ec);
+        if (ec) return false;
+        std::error_code ignored;
+        std::filesystem::remove(target, ignored);
+        if (!CreateHardLinkW(target.c_str(), entry.path().c_str(), nullptr) &&
+            !CopyFileW(entry.path().c_str(), target.c_str(), FALSE)) {
+            return false;
+        }
+    }
+    return !ec;
+}
+
+std::filesystem::path PrepareBundleToolingRoot(const std::filesystem::path& shadow,
+                                               const std::filesystem::path& project_root) {
+    std::error_code ec;
+    std::filesystem::remove_all(shadow, ec);
+    ec.clear();
+    std::filesystem::create_directories(shadow, ec);
+    if (ec) return {};
+    const auto runtime = project_root / L"runtime";
+    const auto assets = project_root / L"worker_assets";
+    if (!std::filesystem::is_directory(runtime, ec) || !std::filesystem::is_directory(assets, ec))
+        return {};
+    if (!std::filesystem::is_regular_file(assets / L"worker_bundle.txt", ec)) return {};
+    if (!LinkOrCopyTree(runtime, shadow / L"runtime")) return {};
+    if (!LinkOrCopyTree(assets, shadow / L"worker_assets")) return {};
+    return shadow;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     if (argc != 3 && argc != 4 && argc != 5) {
         std::cerr << "usage: test_integration.exe <GtaNativeSub.asi> <work-directory> "
                      "[--bad-profile|--subtitle-add|--menu|--menu-en|--bridge <project-root>|"
+                     "--bridge-bundle <project-root>|"
                      "--no-manager <project-root>|--overlay-caption <project-root>]\n";
         return 2;
     }
@@ -685,9 +735,10 @@ int main(int argc, char** argv) {
     const bool menu_mode = argc == 4 && std::strcmp(argv[3], "--menu") == 0;
     const bool menu_en_mode = argc == 4 && std::strcmp(argv[3], "--menu-en") == 0;
     const bool bridge_mode = argc == 5 && std::strcmp(argv[3], "--bridge") == 0;
+    const bool bridge_bundle_mode = argc == 5 && std::strcmp(argv[3], "--bridge-bundle") == 0;
     const bool no_manager_mode = argc == 5 && std::strcmp(argv[3], "--no-manager") == 0;
     const bool overlay_caption_mode = argc == 5 && std::strcmp(argv[3], "--overlay-caption") == 0;
-    const bool tooling_mode = bridge_mode || no_manager_mode || overlay_caption_mode;
+    const bool tooling_mode = bridge_mode || bridge_bundle_mode || no_manager_mode || overlay_caption_mode;
     if (argc == 4 && !bad_profile && !subtitle_add && !menu_mode && !menu_en_mode) return 2;
     if (argc == 5 && !tooling_mode) return 2;
     g_base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
@@ -725,7 +776,15 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (tooling_mode) {
-        const std::filesystem::path tooling_root(argv[4]);
+        std::filesystem::path tooling_root(argv[4]);
+        if (bridge_bundle_mode) {
+            tooling_root = PrepareBundleToolingRoot(work / L"integration" / L"bundle-tooling", tooling_root);
+            if (tooling_root.empty()) {
+                std::cerr << "cannot prepare the bundle tooling fixture (needs runtime/python.exe, "
+                             "worker_assets/worker_bundle.txt and the caption pack)\n";
+                return 1;
+            }
+        }
         SetEnvironmentVariableW(L"GTANATIVESUB_BRIDGE_ROOT", tooling_root.wstring().c_str());
         DeleteFileW((plugins / L"GtaNativeSub.log").c_str());
         DeleteFileW((plugin_root / L"caption_queue.jsonl").c_str());
@@ -835,6 +894,13 @@ int main(int argc, char** argv) {
         };
         if (!WaitFor([&] { return FileContains(log_path, "caption bridge started"); }, 15000)) {
             dump("caption bridge did not start");
+            return 1;
+        }
+        if (bridge_bundle_mode &&
+            (!FileContains(log_path, "caption bridge: worker layout=bundle") ||
+             !FileContains(log_path, "caption bridge started:") ||
+             FileContains(log_path, "worker layout=files"))) {
+            dump("worker bundle layout was not used when tools/gamesub were absent");
             return 1;
         }
         // The bundled Python runtime needs a moment to import the probe modules;
@@ -1041,7 +1107,9 @@ int main(int argc, char** argv) {
                 return 1;
             }
         }
-        std::cout << "Audio caption bridge (music, radio, NPC, police) integration passed.\n";
+        std::cout << (bridge_bundle_mode
+                          ? "Audio caption bridge via worker bundle (music, radio, NPC, police) integration passed.\n"
+                          : "Audio caption bridge (music, radio, NPC, police) integration passed.\n");
         return 0;
     }
     if (tooling_mode) return 2;

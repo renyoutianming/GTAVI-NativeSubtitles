@@ -94,6 +94,19 @@ function Invoke-Cl([string]$responseFile) {
             $generated = Join-Path $distLong ("GtaNativeSub.$extension")
             if (Test-Path $generated) { Move-Item -Force $generated (Join-Path $buildLong ("GtaNativeSub.$extension")) }
         }
+        # Refresh the worker zipapp used by restricted mod managers and by the
+        # --bridge-bundle integration test. Skipped in a source checkout that
+        # has no git-ignored runtime/worker_assets assets.
+        $bundlePython = Join-Path $rootLong 'runtime\python.exe'
+        $bundleScript = Join-Path $rootLong 'tools\build_worker_bundle.py'
+        $bundleAssets = Join-Path $rootLong 'worker_assets'
+        $bundleOutput = Join-Path $bundleAssets 'worker_bundle.txt'
+        if ((Test-Path -LiteralPath $bundlePython -PathType Leaf) -and
+            (Test-Path -LiteralPath $bundleAssets -PathType Container) -and
+            (Test-Path -LiteralPath $bundleScript -PathType Leaf)) {
+            & $bundlePython $bundleScript --root $rootLong --output $bundleOutput
+            if ($LASTEXITCODE -ne 0) { throw 'Worker bundle build failed.' }
+        }
         if ($Test) {
             $integrationResponse = Join-Path $build 'integration.rsp'
             $integrationLines = @(
@@ -123,6 +136,8 @@ function Invoke-Cl([string]$responseFile) {
             if ($LASTEXITCODE -ne 0) { throw 'Localised settings menu integration test failed.' }
             & (Join-Path $buildLong 'test_integration.exe') (Join-Path $distLong 'GtaNativeSub.asi') $buildLong '--bridge' $rootLong
             if ($LASTEXITCODE -ne 0) { throw 'Audio caption bridge integration test failed.' }
+            & (Join-Path $buildLong 'test_integration.exe') (Join-Path $distLong 'GtaNativeSub.asi') $buildLong '--bridge-bundle' $rootLong
+            if ($LASTEXITCODE -ne 0) { throw 'Bundled worker fallback integration test failed.' }
             & (Join-Path $buildLong 'test_integration.exe') (Join-Path $distLong 'GtaNativeSub.asi') $buildLong '--no-manager' $rootLong
             if ($LASTEXITCODE -ne 0) { throw 'Missing subtitle manager handling test failed.' }
             & (Join-Path $buildLong 'test_integration.exe') (Join-Path $distLong 'GtaNativeSub.asi') $buildLong '--overlay-caption' $rootLong

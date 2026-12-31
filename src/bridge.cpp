@@ -1,11 +1,13 @@
 // GtaNativeSub audio caption bridge.
 //
-// Launches tools\native_subtitles_worker.py with the bundled Python runtime
-// (stdout/stderr go to bridge_worker.log), tails caption_queue.jsonl (one JSON
-// object per caption) and presents every caption according to the live render
-// mode: either drawn by the plugin's native-style overlay at the configured
-// position/colours (default), or queued through the original subtitle_add
-// trampoline with the subtitle manager resolved from the game itself.
+// Launches tools\native_subtitles_worker.py (or, when an installer skipped the
+// Python sources, the zipapp in worker_assets\worker_bundle.txt) with the
+// bundled Python runtime (stdout/stderr go to bridge_worker.log), tails
+// caption_queue.jsonl (one JSON object per caption) and presents every caption
+// according to the live render mode: either drawn by the plugin's native-style
+// overlay at the configured position/colours (default), or queued through the
+// original subtitle_add trampoline with the subtitle manager resolved from the
+// game itself.
 #include "bridge.h"
 
 #include <windows.h>
@@ -465,12 +467,50 @@ bool StartCaptionBridge(const std::filesystem::path& plugin_root,
 
     const std::filesystem::path root = ResolveToolingRoot(plugin_root);
     const auto python = root / L"runtime" / L"python.exe";
-    const auto worker = root / L"tools" / L"native_subtitles_worker.py";
+    const auto worker_script = root / L"tools" / L"native_subtitles_worker.py";
     const auto probe_speech = root / L"gamesub" / L"probe_speech.py";
     const auto assets = root / L"worker_assets";
     const auto pack = assets / L"gtasub_subs.pack.sqlite";
     const auto catalog = assets / L"catalog.vsc";
-    for (const auto& required : {python, worker, probe_speech, pack, catalog}) {
+    const auto bundle_txt = assets / L"worker_bundle.txt";
+    const auto bundle_zip = assets / L"worker_bundle.zip";
+    if (!FileExists(python)) {
+        Logf("caption bridge not started: missing %s",
+             WideToUtf8(python.wstring()).c_str());
+        return false;
+    }
+    // Two worker layouts ship in the release:
+    //   files  - tools\native_subtitles_worker.py + gamesub\*.py (installer copy)
+    //   bundle - worker_assets\worker_bundle.txt, a Python zipapp that the
+    //            bundled python.exe runs directly. Managers such as 6Mods /
+    //            OpenSix only copy data files and skip every .py source, so the
+    //            former layout is incomplete there and this one is used.
+    // The plain layout wins whenever both of its files are present so existing
+    // installs and manual edits keep working unchanged.
+    std::filesystem::path worker;
+    const char* worker_layout = nullptr;
+    if (FileExists(worker_script) && FileExists(probe_speech)) {
+        worker = worker_script;
+        worker_layout = "files";
+    } else if (FileExists(bundle_txt)) {
+        worker = bundle_txt;
+        worker_layout = "bundle";
+    } else if (FileExists(bundle_zip)) {
+        worker = bundle_zip;
+        worker_layout = "bundle";
+    }
+    if (worker.empty()) {
+        Logf("caption bridge not started: missing %s (or the worker bundle %s)",
+             WideToUtf8(worker_script.wstring()).c_str(),
+             WideToUtf8(bundle_txt.wstring()).c_str());
+        if (FileExists(worker_script) && !FileExists(probe_speech)) {
+            Logf("caption bridge: %s is present but %s is missing; install the full package or the worker bundle",
+                 WideToUtf8(worker_script.wstring()).c_str(),
+                 WideToUtf8(probe_speech.wstring()).c_str());
+        }
+        return false;
+    }
+    for (const auto& required : {pack, catalog}) {
         if (!FileExists(required)) {
             Logf("caption bridge not started: missing %s",
                  WideToUtf8(required.wstring()).c_str());
@@ -481,6 +521,8 @@ bool StartCaptionBridge(const std::filesystem::path& plugin_root,
         Logf("caption bridge not started: subtitle_add trampoline is unavailable");
         return false;
     }
+    Logf("caption bridge: worker layout=%s path=%s", worker_layout,
+         WideToUtf8(worker.wstring()).c_str());
 
     g_bridge.queue_path = plugin_root / L"caption_queue.jsonl";
     g_bridge.state_path = asi_dir / L"AudioProbe.state";
@@ -562,10 +604,10 @@ bool StartCaptionBridge(const std::filesystem::path& plugin_root,
         g_bridge.worker_pid = 0;
         return false;
     }
-    Logf("caption bridge started: pid=%lu state=%s queue=%s worker_log=%s",
+    Logf("caption bridge started: pid=%lu state=%s queue=%s worker_log=%s layout=%s",
          g_bridge.worker_pid, WideToUtf8(g_bridge.state_path.wstring()).c_str(),
          WideToUtf8(g_bridge.queue_path.wstring()).c_str(),
-         WideToUtf8(g_bridge.worker_log_path.wstring()).c_str());
+         WideToUtf8(g_bridge.worker_log_path.wstring()).c_str(), worker_layout);
     return true;
 }
 

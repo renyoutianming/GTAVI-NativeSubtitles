@@ -58,7 +58,8 @@ function Get-NsrPackage([string]$ScriptRoot) {
         'config.ini', 'data\zh-Hans.nsr', 'profiles\game_scarlett_master_6AF783D4.ini', 'profiles\scarlett_signature.ini',
         'runtime\python.exe', 'tools\native_subtitles_worker.py', 'tools\update_checker.py', 'gamesub\probe_speech.py',
         'worker_assets\gtasub_subs.pack.sqlite', 'worker_assets\catalog.vsc', 'worker_assets\probe_map.sqlite',
-        'worker_assets\radio_stations.json', 'NOTICE.txt', 'LICENSE', 'LICENSE-TRANSLATIONS.md'
+        'worker_assets\radio_stations.json', 'worker_assets\worker_bundle.txt', 'NOTICE.txt', 'LICENSE',
+        'LICENSE-TRANSLATIONS.md'
     )
     $missing = @()
     foreach ($relative in $required) {

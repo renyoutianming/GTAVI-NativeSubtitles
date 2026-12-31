@@ -36,7 +36,7 @@
 2. **双击解压目录里的 `安装.bat`（或 `Install.bat`）**。安装向导按系统语言显示（简体 / 繁体中文、英语、日语、韩语、俄语、西班牙语、葡萄牙语、法语、德语、意大利语、波兰语），自动查找：
 
    - **游戏目录**：运行中的进程、Windows 最近运行记录、各启动器的配置文件（例如 VODKA 的 `launcher-config.json`）、快捷方式、Steam / Epic / Rockstar 库、常见目录名，以及限时全盘搜索；
-   - **可用的安装点**：VISE 的 `plugins\`、ViceHook / LARP 的 `mods\`、ScriptHook VI 的 `mods\GtaNativeSub\`、游戏目录里的代理 DLL；
+   - **可用的安装点**：VISE 的 `plugins\`、ViceHook / LARP / OpenSix 的 `mods\`、ScriptHook VI 的 `mods\GtaNativeSub\`、游戏目录里的代理 DLL；如果 runner 根目录的代理 DLL 是 OpenSix 或存在 `mods\ViceHook.dll`，向导会优先把 `mods\` 标为当前实际生效的加载点，残留的 VISE `plugins\` 不会被误选；
    - **已安装的 GtaNativeSub**：0.4.x ～ 0.5.x 的旧版本都能识别（包括旧版安装记录和注册表记录）。
 
    向导先列出找到的结果并做操作前检查（安装包完整性、游戏版本、磁盘空间、写权限、游戏是否已关闭），**确认后才开始复制**；每一项都可以改为手动选择或浏览文件夹。
@@ -57,7 +57,9 @@
 
 完整兼容矩阵、环境变量和冲突排查见 [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md)。
 
-4. 启动游戏，按 **F8** 打开面板；能打开面板且对白字幕变成中文即安装成功。想确认音频字幕是否在运行，可看 `<loader>\GtaNativeSub.log` 里的 `loader=...`、`profile=...`、`translation map loaded` 和 `caption bridge started`。
+4. 启动游戏，按 **F8** 打开面板；能打开面板且对白字幕变成中文即安装成功。想确认音频字幕是否在运行，可看日志里的 `loader=...`、`profile=...`、`translation map loaded`、`caption bridge: worker layout=...` 和 `caption bridge started`：VISE 看 `<runner>\plugins\GtaNativeSub.log`，ViceHook / OpenSix / 6Mods 看 `<runner>\mods\GtaNativeSub.log`。6Mods 布局会走随包的 `worker_assets\worker_bundle.txt`（`layout=bundle`），不需要手动补 `tools\*.py`。
+
+> **VODKA + ViceHook / 6Mods 用户注意**：VODKA 机器上可能同时留着 `vise_core.dll` 和 `plugins\`，但当前实际加载的是 `mods\`。修复后的 `安装.bat` / `install.ps1 -Yes` 会自动更新 `mods\`；如果之前用旧安装器装进了 `plugins\` 并出现「按 F8 没反应、整个 Mod 不生效」，重新运行 `安装.bat` 即可（旧的 `plugins\` 副本可用 `.\installer\uninstall.ps1 -LoaderDirectory plugins -Execute` 清理）。6Mods 0.6.0 安装会复制 `worker_assets\worker_bundle.txt`，所以音频字幕也能正常启动。
 
 > 也可以手动复制，但必须保持这个相对结构，`GtaSub.asi` 与 `GtaNativeSub.asi` 同级，`GtaNativeSub\` 与它们同级：
 

@@ -9,7 +9,7 @@
 | 1. 多宿主入口 | `GtaNativeSub.asi` 同时支持 VISE ABI、以及所有导出 `scriptRegister` / `scriptWait` / `getGameBase` 的 GTA V 风格脚本钩子（`ViceHook.dll`、`AudacityHook.dll`、`ScriptHookVI.dll`、`shvi_core.dll`）；还会枚举进程内已加载模块寻找同名三导出 | 不同分支用不同钩子 DLL，甚至把钩子改名 |
 | 2. 无宿主自举 | 若 2.5 秒内没有任何脚本宿主注册，工作线程自行枚举进程模块，用 16 字节函数序言定位游戏镜像，直接用 MinHook 安装字幕钩子；`scriptWait` 退化为 `Sleep` | 只有代理 DLL ASI 加载器（`xinput1_4.dll` / `dinput8.dll` / `winmm.dll` / `dxgi.dll`）或手动注入的启动器 |
 | 3. 签名自动匹配 | `profiles/scarlett_signature.ini` 使用 `coff_timestamp=*` + `rva=auto`，扫描运行中镜像可执行节中**唯一**匹配的 `subtitle_add` 序言；常规精确 profile 仍优先 | 游戏更新或运行器重编译导致 PE 时间戳 / `SizeOfImage` 变化（如 2026-12-30 `0x0B06D000` → `0x0B073000`） |
-| 4. 安装器自动探测 | `安装.bat` / `Install.bat` 启动多语言向导（`setup.ps1`），`install.ps1` / `reinstall.ps1` / `uninstall.ps1` 作为命令行入口自动发现游戏目录、runner、加载器目录和已有安装（游戏镜像按 PE 时间戳或函数序言验证）；支持环境变量与 `-SearchRoot` | 59+ 启动器目录结构不一，游戏 exe 名称与路径不同 |
+| 4. 安装器自动探测 | `安装.bat` / `Install.bat` 启动多语言向导（`setup.ps1`），`install.ps1` / `reinstall.ps1` / `uninstall.ps1` 作为命令行入口自动发现游戏目录、runner、加载器目录和已有安装（游戏镜像按 PE 时间戳或函数序言验证）；支持环境变量与 `-SearchRoot`。加载点按**当前实际生效的加载器**排序：根目录代理 DLL 的版本信息是 OpenSix，或 `mods\ViceHook.dll` 存在时优先 `mods\`；纯 VISE（有 `vise_core.dll`/VISE 代理、没有 OpenSix/ViceHook 3.x）仍优先 `plugins\` | 59+ 启动器目录结构不一，游戏 exe 名称与路径不同；VODKA 等 runner 残留的 `vise_core.dll` / `plugins\` 会让旧逻辑把 Mod 装到不会被加载的目录 |
 
 ## 兼容矩阵
 
@@ -18,6 +18,7 @@
 | 启动器 / 运行器家族 | 常见 runner 可执行文件 | 加载器与目录 | 识别到的宿主 | 状态 |
 |---|---|---|---|---|
 | VODKA / VODKA Continued / VODKA Launcher / Tequila / Kozaku | `vodka*.exe` | VISE `plugins\`（或旧 `mods\`） | VISE / ViceHook | 已验证（VODKA Continued + ViceHook） |
+| VODKA Continued + ViceHook / OpenSix（含 6Mods 安装） | `vodka-continued.exe` | `mods\`（`mods\ViceHook.dll` 加载同目录 `.asi`；OpenSix 也直接把 `mods\` 作为 ASI 目录） | ViceHook（MinHook 自举；VISE 日志不再更新） | 已验证（VODKA Continued + ViceHook 0.38.1 + 6Mods 0.6.0） |
 | LarpCity / Larp / larp-amd / LARPSLOP / CNF-Larp / Larp More Better | `larp*.exe`（常见 `bin\`） | `plugins\`（VISE）或 `mods\`（ViceHook / AudacityHook） | VISE / ViceHook / AudacityHook | 按宿主自动适配 |
 | VIctory / ReVIctory / Darner / Scorpion AIO | `victory*.exe`、`revictory.exe`、`darner.exe` | `plugins\` / `mods\` / `VICTORY_MODS_DIR` / `%LOCALAPPDATA%\victory\mods` | VISE / ViceHook / ScriptHookVI | 按宿主自动适配 |
 | AmericasLauncher / Ignition / VILauncher / ViceLauncher / MiniXS Launcher / LARP Launcher | 各自构建的 runner | `%LOCALAPPDATA%\AmericasLauncher\sources\<build>\plugins\` 等 | VISE | 支持探测 |
@@ -54,6 +55,15 @@
 - 只有代理 ASI 加载器、没有上述钩子 DLL：加 `-AllowUnknownLoader`
 - 游戏版本校验不通过但确认要装：交互模式下在提示里回答 Y，无人值守加 `-AllowUnknownGame`
 
+### 方式 C：6Mods / OpenSix 安装（VODKA + ViceHook）
+
+6Mods（OpenSix 生态）把 Mod 装到 runner 的 `mods\`，由 `mods\ViceHook.dll`（或 OpenSix 的 `xinput1_4.dll` 代理）加载同目录的 `.asi`。这类安装有两点和安装脚本不同：
+
+- **6Mods 只复制数据文件**：它按 `skip_script` / `skip_source` / `skip_archive` 跳过全部 `.py`、`installer\` 和普通压缩包，因此 `tools\native_subtitles_worker.py` 与 `gamesub\` 不会被复制。发布包因此额外提供 `worker_assets\worker_bundle.txt`（Python zipapp，6Mods 会复制它）；插件发现 `.py` 布局不完整时会自动改用该 bundle 启动音频字幕 worker，日志写 `caption bridge: worker layout=bundle`。
+- **加载点以实际生效者为准**：VODKA 机器上可能同时残留 `vise_core.dll`、`plugins\` 和旧的 `plugins\GtaNativeSub`，但当前实际加载的是 `mods\`。0.5.2 及其之前的安装器会误选 `plugins\`，导致 F8 没反应、整个 Mod 不生效；修复后的安装向导 / `install.ps1 -Yes` / `reinstall.ps1 -Execute -Yes` 会优先 `mods\`，也可以显式加 `-LoaderDirectory mods`。显式 `-LoaderDirectory plugins` 仍然有效。
+
+6Mods 安装不包含 `installer\`、`uninstall.bat`、`tools\update_checker.py` 等脚本，所以游戏内「更新」页在这种布局下不可用；需要检查更新时请用包内 `Update.bat` / 6Mods 自身的更新，或用修复后的 `安装.bat` 改为安装器管理（它会更新 `mods\` 并补齐脚本）。安装器更新不会自动删除另一加载点里的旧副本；确认不再需要时可运行 `.\installer\uninstall.ps1 -LoaderDirectory plugins -Execute` 清理，或加 `-All` 一次处理所有副本。
+
 ### 更新、修复、移动与卸载
 
 再运行一次 `安装.bat`，向导识别出已安装的版本后提供：**更新**（保留 `config.ini` 设置，新选项按默认值补上）、**修复**（同版本重装）、**移动到其他目录**、**卸载**。
@@ -77,13 +87,15 @@
 
 即使 `GtaNativeSub.asi` 被启动器复制到别处，Mod 也会按顺序寻找 `GtaNativeSub\` 资源目录：环境变量 `GtaNativeSubRoot` → ASI 同目录 → ASI 上一级 → 上两级 → `%LOCALAPPDATA%\GtaNativeSub` → `%PROGRAMDATA%\GtaNativeSub`。日志优先写在 ASI 同目录的 `GtaNativeSub.log`，不可写时回退到 `%TEMP%\GtaNativeSub.log`。
 
+音频字幕 worker 也按顺序寻找两种布局：`tools\native_subtitles_worker.py` + `gamesub\probe_speech.py`（安装器布局）→ `worker_assets\worker_bundle.txt`（6Mods / OpenSix 等只复制数据文件的布局，必要时兼容 `worker_assets\worker_bundle.zip`）。两种布局都要求 `runtime\python.exe`、`worker_assets\gtasub_subs.pack.sqlite` 与 `catalog.vsc` 存在；缺失日志会同时提示 `.py` 与 bundle 路径。
+
 ## 常见冲突与排查
 
 - **`xinput1_4.dll` 冲突**：VISE 的 `xinput1_4.dll` 必须留在 runner exe 旁边，不要被其他加载器的同名代理覆盖。VODKA 0.9.1+ 的 `Install-VISE.cmd` 会把旧 `mods\*.asi` 安全迁移到 `plugins\`；迁移后请删除 `mods\` 里的旧副本，避免加载两次。
 - **启动器里的 Mods 开关**：VODKA 0.7.0+ 的 **Mods → VISE** 管 `plugins\`，**Native mods** 管 `mods\`；两个开关互不相关。ScriptHook VI 只加载 `mods\<ModName>\<ModName>.asi`，散落在 `mods\` 根目录的 `.asi` 不会被加载。
 - **日志确认启动成功**：查看 `<加载器目录>\GtaNativeSub.log`，应依次出现 `loader=...`、`profile=...`、`translation map loaded: records=...`、`caption bridge started: ...`。`loader=` 会显示实际宿主（`VISE` / `ViceHook` / `AudacityHook` / `ScriptHookVI` / `Standalone/MinHook`）。
 - **若日志显示 `signature did not uniquely match`**：说明该分支重编译了游戏并改动了 `subtitle_add` 函数序言，需要为该构建新增 profile（见 [`PROFILE.md`](PROFILE.md)），不要强行跳过校验。
-- **F8 面板打不开**：见 [`MANUAL.zh-Hans.md`](MANUAL.zh-Hans.md) 中的热键与输入冲突说明；部分菜单（Kerosene、VISE Menu、ScriptHookVI trainer）也有自己的热键，可在游戏内 F8 面板改绑。
+- **F8 面板打不开 / 整个 Mod 没反应**：先确认插件到底有没有被加载。看启动器日志（VODKA 在 `%APPDATA%\app.skuza.vodka\logs\launcher.log`）是否写有 `Mod GtaNativeSub: left to ViceHook.dll` 之类的记录，再看对应加载点有没有 `GtaNativeSub.log`：ViceHook / OpenSix / 6Mods 应看 `<runner>\mods\GtaNativeSub.log`，纯 VISE 才看 `<runner>\plugins\GtaNativeSub.log`。如果只有 `plugins\` 下有 Mod 文件而日志没有出现，说明装到了不会被加载的目录；用修复后的安装向导（会自动选有效加载点）重装，或 `.\installer\install.ps1 -RunnerPath "<runner>" -GamePath "<game>" -LoaderDirectory mods`。热键与输入冲突另见 [`MANUAL.zh-Hans.md`](MANUAL.zh-Hans.md)；部分菜单（Kerosene、VISE Menu、ScriptHookVI trainer）也有自己的热键，可在游戏内 F8 面板改绑。
 
 ## 能力边界
 
