@@ -29,7 +29,6 @@
 #include "menu.h"
 #include "overlay.h"
 #include "text_index.h"
-#include "update.h"
 #include "version.h"
 #include "vise.h"
 
@@ -765,11 +764,8 @@ DWORD WINAPI InitializationWorker(LPVOID parameter) {
     }
 
     uint64_t last_stats = GetTickCount64();
-    uint64_t last_update_version = 0;
     for (;;) {
         Sleep(200);
-        if (nsr::update::ConsumeChange(&last_update_version))
-            g_menu.SetUpdateState(nsr::update::Status());
         const unsigned actions = g_menu.TakeActions();
         if (actions == nsr::kMenuActionNone) {
             // no menu interaction this tick
@@ -833,6 +829,7 @@ DWORD WINAPI InitializationWorker(LPVOID parameter) {
                     g_settings.menu_language = snapshot.menu_language;
                     g_settings.menu_hotkey = snapshot.menu_hotkey;
                     g_settings.category_show = snapshot.category_show;
+                    g_settings.category_label = snapshot.category_label;
                     g_settings.category_pos = snapshot.category_pos;
                     g_settings.category_scale = snapshot.category_scale;
                     g_settings.category_speaker = snapshot.category_speaker;
@@ -849,10 +846,11 @@ DWORD WINAPI InitializationWorker(LPVOID parameter) {
                         snapshot.top_y, snapshot.bottom_y, snapshot.side_y,
                         snapshot.side_width, snapshot.side_inset);
                     for (int category = 0; category < nsr::kCaptionCategoryCount; ++category) {
-                        Log("caption category %s: show=%d position=%s scale=%d speaker=%s text=%s "
-                            "outline=%s",
+                        Log("caption category %s: show=%d label=%d position=%s scale=%d "
+                            "speaker=%s text=%s outline=%s",
                             nsr::CaptionCategoryKey(category),
                             snapshot.category_show[category] ? 1 : 0,
+                            snapshot.category_label[category] ? 1 : 0,
                             nsr::CaptionPositionKey(snapshot.category_pos[category]),
                             snapshot.category_scale[category],
                             nsr::FormatColorHex(snapshot.category_speaker[category]).c_str(),
@@ -868,20 +866,6 @@ DWORD WINAPI InitializationWorker(LPVOID parameter) {
                     Log("translation map reloaded: records=%u", g_map_records);
                 else
                     Log("translation map reload failed");
-            }
-            if (actions & nsr::kMenuActionCheckUpdates) {
-                Log("checking mod and translation updates");
-                nsr::update::StartCheck(Root(), g_settings.locale);
-            }
-            if (actions & nsr::kMenuActionUpdateMod) {
-                Log("preparing mod update");
-                nsr::update::StartPrepare(nsr::update::Kind::kMod, Root(), g_settings.locale,
-                                          GetCurrentProcessId());
-            }
-            if (actions & nsr::kMenuActionUpdateTranslation) {
-                Log("preparing translation update");
-                nsr::update::StartPrepare(nsr::update::Kind::kTranslation, Root(),
-                                          g_settings.locale, GetCurrentProcessId());
             }
         }
         if (!g_retired_index.empty()) {
@@ -1066,10 +1050,10 @@ extern "C" __declspec(dllexport) int nsr_test_overlay_caption(char* buffer, int 
 }
 
 // Live caption style as seen by the overlay/bridge: render mode, placement
-// ranges, menu language and per-category visibility, position, scale and
-// colours, e.g.
+// ranges, menu language and per-category visibility, position, source label,
+// scale and colours, e.g.
 // render=overlay top=7 bottom=88 side=52 side_width=26 side_inset=3 menu_language=auto
-// show_radio=1 pos_radio=top scale_radio=100 speaker_radio=#D9A6FF ...
+// show_radio=1 label_radio=1 pos_radio=top scale_radio=100 speaker_radio=#D9A6FF ...
 extern "C" __declspec(dllexport) int nsr_test_caption_style(char* buffer, int size) {
     std::string text;
     {
@@ -1092,8 +1076,12 @@ extern "C" __declspec(dllexport) int nsr_test_caption_style(char* buffer, int si
         char line[320]{};
         const char* key = nsr::CaptionCategoryKey(category);
         std::snprintf(line, sizeof(line),
-                      " show_%s=%d pos_%s=%s scale_%s=%d speaker_%s=%s text_%s=%s outline_%s=%s", key,
+                      " show_%s=%d label_%s=%d pos_%s=%s scale_%s=%d speaker_%s=%s text_%s=%s "
+                      "outline_%s=%s",
+                      key,
                       g_live.category_show[category].load(std::memory_order_relaxed) ? 1 : 0, key,
+                      g_live.category_label[category].load(std::memory_order_relaxed) ? 1 : 0,
+                      key,
                       nsr::CaptionPositionKey(
                           g_live.category_pos[category].load(std::memory_order_relaxed)),
                       key, g_live.category_scale[category].load(std::memory_order_relaxed), key,
@@ -1166,32 +1154,4 @@ extern "C" __declspec(dllexport) int nsr_test_library_state(char* buffer, int si
         buffer[count] = '\0';
     }
     return 1;
-}
-
-// Update state as shown by the panel, e.g.
-// "busy=0 mod=0.4.8/0.4.9 mod_available=1 translation=2026.12.27-f2023929/v1.5.0 translation_available=1 message= error=0"
-extern "C" __declspec(dllexport) int nsr_test_update_state(char* buffer, int size) {
-    const std::string text = g_menu.UpdateStateText();
-    if (buffer && size > 0) {
-        const size_t count = std::min(text.size(), static_cast<size_t>(size) - 1);
-        if (count) std::memcpy(buffer, text.data(), count);
-        buffer[count] = '\0';
-    }
-    return 1;
-}
-
-// Injects a synthetic update check result for offline panel tests.
-extern "C" __declspec(dllexport) void nsr_test_set_update_state(
-    int mod_available, int translation_available, int busy,
-    const char* mod_local, const char* mod_remote,
-    const char* translation_local, const char* translation_remote) {
-    nsr::update::Result result;
-    result.mod_available = mod_available != 0;
-    result.translation_available = translation_available != 0;
-    result.busy = busy != 0;
-    result.mod_local = mod_local ? mod_local : "";
-    result.mod_remote = mod_remote ? mod_remote : "";
-    result.translation_local = translation_local ? translation_local : "";
-    result.translation_remote = translation_remote ? translation_remote : "";
-    nsr::update::SetTestResult(result);
 }

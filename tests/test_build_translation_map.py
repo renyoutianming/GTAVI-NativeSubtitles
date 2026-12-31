@@ -14,8 +14,8 @@ SPEC.loader.exec_module(MODULE)
 
 
 class TranslationMapTests(unittest.TestCase):
-    def make_pack(self, root: Path, resource: str, locale: str = "zh-Hans") -> Path:
-        path = root / f"subtitles.{resource}.{locale}.sqlite"
+    def write_pack(self, path: Path, resource: str, locale: str = "zh-Hans") -> Path:
+        path.parent.mkdir(parents=True, exist_ok=True)
         db = sqlite3.connect(path)
         db.execute("CREATE TABLE meta(key TEXT PRIMARY KEY,value TEXT)")
         db.execute("CREATE TABLE subtitle_cue(audio_id TEXT,a REAL,b REAL,src TEXT,zh TEXT,speaker TEXT,cue_id TEXT,source_rev INTEGER)")
@@ -30,6 +30,9 @@ class TranslationMapTests(unittest.TestCase):
         db.commit()
         db.close()
         return path
+
+    def make_pack(self, root: Path, resource: str, locale: str = "zh-Hans") -> Path:
+        return self.write_pack(root / f"subtitles.{resource}.{locale}.sqlite", resource, locale)
 
     def test_build_and_layout(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -70,6 +73,43 @@ class TranslationMapTests(unittest.TestCase):
             empty.mkdir()
             with self.assertRaisesRegex(ValueError, "no subtitle SQLite"):
                 MODULE.build(empty, root / "bad.nsr", "zh-Hans", "fixture", "")
+
+    def test_nested_locale_layout_is_preferred(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            staging = root / "staging"
+            # v1.5.0 release layout: <staging>/<locale>/<resource>.sqlite
+            self.write_pack(staging / "ko" / "radio.sqlite", "radio", "ko")
+            self.write_pack(staging / "ko" / "npc.sqlite", "npc", "ko")
+            # Other locales and legacy flat files must not shadow the nested locale.
+            self.write_pack(staging / "es" / "radio.sqlite", "radio", "es")
+            self.make_pack(staging, "radio", "zh-Hans")
+            discovered = MODULE.discover(staging, "ko")
+            self.assertEqual([p.name for p in discovered], ["npc.sqlite", "radio.sqlite"])
+            output = root / "ko.nsr"
+            result = MODULE.build(staging, output, "ko", "fixture", "def456")
+            self.assertEqual(result["records"], 2)
+            self.assertEqual([r["resource_id"] for r in result["resources"]], ["npc", "radio"])
+            self.assertEqual(result["resources"][0]["file"], "npc.sqlite")
+            raw = output.read_bytes()
+            magic, version, count, metadata_size, flags, reserved = struct.unpack_from("<8sIIIIQ", raw)
+            self.assertEqual((magic, version, count, flags, reserved),
+                             (b"NSRMAP1\0", 1, 2, 1, 0))
+            metadata = json.loads(raw[32:32 + metadata_size])
+            self.assertEqual(metadata["locale"], "ko")
+
+    def test_nested_locale_case_and_subfolder_fallback(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            upper = root / "upper"
+            self.write_pack(upper / "KO" / "radio.sqlite", "radio", "ko")
+            self.assertEqual([p.name for p in MODULE.discover(upper, "ko")], ["radio.sqlite"])
+            wrapper = root / "wrapper"
+            self.write_pack(wrapper / "payload" / "radio.sqlite", "radio", "ko")
+            self.assertEqual([p.name for p in MODULE.discover(wrapper, "ko")], ["radio.sqlite"])
+            output = root / "ko.nsr"
+            result = MODULE.build(wrapper, output, "ko", "fixture", "")
+            self.assertEqual(result["records"], 1)
 
 
 if __name__ == "__main__":

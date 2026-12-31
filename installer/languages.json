@@ -1,0 +1,297 @@
+{
+  "schema": 1,
+  "generated_at": "2026-12-29T02:10:59Z",
+  "upstream_release": "v1.5.0",
+  "upstream_repo": "liusihang/GTAVI-LocalizationPlus-Translations",
+  "upstream_source_commit": "6388ba88d137e9e74c540c3f509a315f77d9c8ef",
+  "reference_total": 1266723,
+  "resources": {
+    "music": 36213,
+    "npc": 82134,
+    "police_unified": 1114648,
+    "radio": 33728
+  },
+  "locales": [
+    {
+      "locale": "zh-Hans",
+      "native_name": "简体中文",
+      "english_name": "Simplified Chinese",
+      "completion": 100.0,
+      "approved": 1266723,
+      "total": 1266723,
+      "resources": {
+        "music": {
+          "approved": 36213,
+          "draft": 0,
+          "outdated": 0,
+          "untranslated": 0,
+          "total": 36213
+        },
+        "npc": {
+          "approved": 82134,
+          "draft": 0,
+          "outdated": 0,
+          "untranslated": 0,
+          "total": 82134
+        },
+        "police_unified": {
+          "approved": 1114648,
+          "draft": 0,
+          "outdated": 0,
+          "untranslated": 0,
+          "total": 1114648
+        },
+        "radio": {
+          "approved": 33728,
+          "draft": 0,
+          "outdated": 0,
+          "untranslated": 0,
+          "total": 33728
+        }
+      },
+      "music_available": true,
+      "available": true,
+      "pack": {
+        "filename": "pack.zh-Hans.zip",
+        "url": "https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/releases/download/v1.5.0/pack.zh-Hans.zip",
+        "sha256": "194cbe20ee7afdf7a06fe03a8aeb5bc03616e886f01b27411e2d1f1a48985320",
+        "bytes": 133460581
+      }
+    },
+    {
+      "locale": "zh-Hant",
+      "native_name": "繁體中文",
+      "english_name": "Traditional Chinese",
+      "completion": 100.0,
+      "approved": 1266723,
+      "total": 1266723,
+      "resources": {
+        "music": {
+          "approved": 36213,
+          "draft": 0,
+          "outdated": 0,
+          "untranslated": 0,
+          "total": 36213
+        },
+        "npc": {
+          "approved": 82134,
+          "draft": 0,
+          "outdated": 0,
+          "untranslated": 0,
+          "total": 82134
+        },
+        "police_unified": {
+          "approved": 1114648,
+          "draft": 0,
+          "outdated": 0,
+          "untranslated": 0,
+          "total": 1114648
+        },
+        "radio": {
+          "approved": 33728,
+          "draft": 0,
+          "outdated": 0,
+          "untranslated": 0,
+          "total": 33728
+        }
+      },
+      "music_available": true,
+      "available": true,
+      "pack": {
+        "filename": "pack.zh-Hant.zip",
+        "url": "https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/releases/download/v1.5.0/pack.zh-Hant.zip",
+        "sha256": "204b0e269fc36760c4fda3fc52b8bbd8c1d602005411d2d931d60056905a7cac",
+        "bytes": 133544196
+      }
+    },
+    {
+      "locale": "ru",
+      "native_name": "Русский",
+      "english_name": "Russian",
+      "completion": 99.96,
+      "approved": 1266162,
+      "total": 1266723,
+      "resources": {
+        "music": {
+          "approved": 36213,
+          "draft": 0,
+          "outdated": 0,
+          "untranslated": 0,
+          "total": 36213
+        },
+        "npc": {
+          "approved": 81631,
+          "draft": 0,
+          "outdated": 0,
+          "untranslated": 503,
+          "total": 82134
+        },
+        "police_unified": {
+          "approved": 1114590,
+          "draft": 0,
+          "outdated": 0,
+          "untranslated": 58,
+          "total": 1114648
+        },
+        "radio": {
+          "approved": 33728,
+          "draft": 0,
+          "outdated": 0,
+          "untranslated": 0,
+          "total": 33728
+        }
+      },
+      "music_available": true,
+      "available": true,
+      "pack": {
+        "filename": "pack.ru.zip",
+        "url": "https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/releases/download/v1.5.0/pack.ru.zip",
+        "sha256": "ed7a8532956b4bbd0135ee5524ab5e94d8e5aea58d21ba0263f9ed30d281491c",
+        "bytes": 139922508
+      }
+    },
+    {
+      "locale": "ko",
+      "native_name": "한국어",
+      "english_name": "Korean",
+      "completion": 97.14,
+      "approved": 1230510,
+      "total": 1266723,
+      "resources": {
+        "music": {
+          "approved": 0,
+          "draft": 0,
+          "outdated": 0,
+          "untranslated": 36213,
+          "total": 36213
+        },
+        "npc": {
+          "approved": 82134,
+          "draft": 0,
+          "outdated": 0,
+          "untranslated": 0,
+          "total": 82134
+        },
+        "police_unified": {
+          "approved": 1114648,
+          "draft": 0,
+          "outdated": 0,
+          "untranslated": 0,
+          "total": 1114648
+        },
+        "radio": {
+          "approved": 33728,
+          "draft": 0,
+          "outdated": 0,
+          "untranslated": 0,
+          "total": 33728
+        }
+      },
+      "music_available": false,
+      "available": true,
+      "pack": {
+        "filename": "pack.ko.zip",
+        "url": "https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/releases/download/v1.5.0/pack.ko.zip",
+        "sha256": "15eb1384a1390b2be2b2430717503a50cf529a9686b867b3ab1c0d7e691f5583",
+        "bytes": 132076032
+      }
+    },
+    {
+      "locale": "pt-BR",
+      "native_name": "Português (Brasil)",
+      "english_name": "Portuguese (Brazil)",
+      "completion": 97.14,
+      "approved": 1230470,
+      "total": 1266723,
+      "resources": {
+        "music": {
+          "approved": 0,
+          "draft": 0,
+          "outdated": 0,
+          "untranslated": 36213,
+          "total": 36213
+        },
+        "npc": {
+          "approved": 82132,
+          "draft": 0,
+          "outdated": 0,
+          "untranslated": 2,
+          "total": 82134
+        },
+        "police_unified": {
+          "approved": 1114648,
+          "draft": 0,
+          "outdated": 0,
+          "untranslated": 0,
+          "total": 1114648
+        },
+        "radio": {
+          "approved": 33690,
+          "draft": 0,
+          "outdated": 0,
+          "untranslated": 38,
+          "total": 33728
+        }
+      },
+      "music_available": false,
+      "available": true,
+      "pack": {
+        "filename": "pack.pt-BR.zip",
+        "url": "https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/releases/download/v1.5.0/pack.pt-BR.zip",
+        "sha256": "035dd78441c92ce0ccd71f7a7e21af81cdcd1a67a6de79c4ebc168737935aa1c",
+        "bytes": 129397962
+      }
+    }
+  ],
+  "open_locales": [
+    {
+      "locale": "es",
+      "native_name": "Español",
+      "english_name": "Spanish",
+      "completion": 0.0,
+      "available": false
+    },
+    {
+      "locale": "es-419",
+      "native_name": "Español (Latinoamérica)",
+      "english_name": "Spanish (Latin America)",
+      "completion": 0.0,
+      "available": false
+    },
+    {
+      "locale": "ja",
+      "native_name": "日本語",
+      "english_name": "Japanese",
+      "completion": 0.0,
+      "available": false
+    },
+    {
+      "locale": "fr",
+      "native_name": "Français",
+      "english_name": "French",
+      "completion": 0.0,
+      "available": false
+    },
+    {
+      "locale": "de",
+      "native_name": "Deutsch",
+      "english_name": "German",
+      "completion": 0.0,
+      "available": false
+    },
+    {
+      "locale": "ar",
+      "native_name": "العربية",
+      "english_name": "Arabic",
+      "completion": 0.0,
+      "available": false
+    },
+    {
+      "locale": "fa",
+      "native_name": "فارسی",
+      "english_name": "Persian",
+      "completion": 0.0,
+      "available": false
+    }
+  ]
+}

@@ -7,4 +7,4 @@
 // always carry the same value (tests/test_installer.ps1 checks the latter two).
 #pragma once
 
-#define NSR_VERSION "0.5.2"
+#define NSR_VERSION "0.5.3"

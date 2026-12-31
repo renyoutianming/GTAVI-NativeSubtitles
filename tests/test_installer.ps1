@@ -7,7 +7,7 @@ $runner = "$fixture/runner"
 $modsRunner = "$fixture/mods-runner"
 $interactiveRunner = "$fixture/interactive-runner"
 $badGame = "$fixture/bad-game"
-$version = '0.5.2'
+$version = '0.5.3'
 $first = Get-Content "$repo/NOTICE.txt" -TotalCount 1
 if ($first -match '([0-9]+\.[0-9]+\.[0-9]+)') { $version = $Matches[1] }
 
@@ -28,19 +28,24 @@ function Assert([bool]$Condition, [string]$Message) {
 }
 
 try {
-    New-Item -ItemType Directory -Force -Path "$package/installer", "$package/GtaNativeSub/data",
+    New-Item -ItemType Directory -Force -Path "$package/installer", "$package/installer/manager-i18n", "$package/GtaNativeSub/data",
         "$package/GtaNativeSub/profiles", "$package/GtaNativeSub/runtime", "$package/GtaNativeSub/tools",
         "$package/GtaNativeSub/gamesub", "$package/GtaNativeSub/worker_assets",
         "$runner/plugins/.disabled", "$runner/mods", "$modsRunner/mods", "$interactiveRunner/mods", "$game/game" | Out-Null
     Copy-Item "$repo/installer/*.ps1" "$package/installer/"
     Copy-Item "$repo/installer/*.bat" "$package/installer/"
     Copy-Item "$repo/installer/i18n" "$package/installer/i18n" -Recurse
+    Copy-Item "$repo/installer/languages.json" "$package/installer/languages.json"
+    Copy-Item "$repo/installer/manager-i18n/*.json" "$package/installer/manager-i18n/"
     Copy-Item "$repo/dist/GtaNativeSub.asi" "$package/GtaNativeSub.asi"
     Copy-Item "$repo/dist/GtaNativeSub.asi" "$game/game/game_scarlett_master.exe"
     Set-Content -LiteralPath "$package/GtaSub.asi" -Value 'new-probe' -Encoding UTF8
     foreach ($file in @("$package/GtaNativeSub/runtime/python.exe", "$package/GtaNativeSub/tools/native_subtitles_worker.py",
                         "$package/GtaNativeSub/tools/update_checker.py", "$package/GtaNativeSub/gamesub/probe_speech.py")) {
         Set-Content -LiteralPath $file -Value ('new-' + (Split-Path -Leaf $file)) -Encoding UTF8
+    }
+    foreach ($file in @('install_language.py', 'build_translation_map.py', 'build_full_pack.py')) {
+        Copy-Item "$repo/tools/$file" "$package/GtaNativeSub/tools/$file"
     }
     foreach ($name in @('gtasub_subs.pack.sqlite', 'catalog.vsc', 'probe_map.sqlite', 'radio_stations.json', 'worker_bundle.txt')) {
         Set-Content -LiteralPath "$package/GtaNativeSub/worker_assets/$name" -Value "new-$name" -Encoding UTF8
@@ -51,7 +56,9 @@ try {
     Set-Content -LiteralPath "$runner/xinput1_4.dll" -Value 'fixture-loader' -Encoding Ascii
     Set-Content -LiteralPath "$runner/vise_core.dll" -Value 'fixture-vise' -Encoding Ascii
     Set-Content -LiteralPath "$modsRunner/ViceHook.dll" -Value 'fixture-vicehook' -Encoding Ascii
+    Set-Content -LiteralPath "$modsRunner/mods/ViceHook.dll" -Value 'fixture-vicehook-3' -Encoding Ascii
     Set-Content -LiteralPath "$interactiveRunner/ViceHook.dll" -Value 'fixture-vicehook' -Encoding Ascii
+    Set-Content -LiteralPath "$interactiveRunner/mods/ViceHook.dll" -Value 'fixture-vicehook-3' -Encoding Ascii
 
     # The fixture game program is the plugin itself; the exact profile is rewritten so that
     # its timestamp and the first 16 bytes of the first section identify the "game build".
@@ -101,6 +108,8 @@ try {
     }
 
     # --- 1. Update a 0.4.x style install (schema 1 record, legacy files) -----------
+    # A plugins\ copy is legacy only; -LoaderDirectory plugins is the explicit
+    # maintenance override for it, never an auto-detected target.
     $loader = "$runner/plugins"
     New-Item -ItemType Directory -Force -Path "$loader/GtaNativeSub", "$runner/GtaSub" | Out-Null
     Set-Content -LiteralPath "$loader/GtaNativeSub.asi" -Value 'old-asi' -Encoding UTF8
@@ -119,12 +128,12 @@ try {
     }
     [IO.File]::WriteAllText("$loader/GtaNativeSub/install.json", ($legacyRecord | ConvertTo-Json -Depth 3))
 
-    $preview = Invoke-Setup "$package/installer/reinstall.ps1" @{ RunnerPath = $runner; GamePath = $game }
+    $preview = Invoke-Setup "$package/installer/reinstall.ps1" @{ RunnerPath = $runner; GamePath = $game; LoaderDirectory = 'plugins' }
     Assert ($preview.Code -eq 0) "reinstall preview failed: $($preview.Output)"
     Assert ($preview.Output.Contains('REINSTALL_OK') -eq $false) 'preview must not report success'
     Assert ((Get-Content "$loader/GtaNativeSub.asi" -Raw).Trim() -eq 'old-asi') 'preview changed the install'
 
-    $update = Invoke-Setup "$package/installer/reinstall.ps1" @{ RunnerPath = $runner; GamePath = $game; Execute = $true }
+    $update = Invoke-Setup "$package/installer/reinstall.ps1" @{ RunnerPath = $runner; GamePath = $game; LoaderDirectory = 'plugins'; Execute = $true }
     Assert ($update.Code -eq 0 -and $update.Output.Contains('REINSTALL_OK|')) "update failed: $($update.Output)"
     Assert ((Get-FileHash "$loader/GtaNativeSub.asi").Hash -eq (Get-FileHash "$package/GtaNativeSub.asi").Hash) 'update did not install the new ASI'
     Assert ((Get-Content "$loader/GtaSub.asi" -Raw).Trim() -eq 'new-probe') 'update did not install the audio probe'
@@ -134,7 +143,9 @@ try {
     Assert ($config.Contains('fuzzy=1') -and $config.Contains('bridge=1') -and $config.Contains('caption_render=overlay')) 'update did not add new default options'
     foreach ($name in @('runtime\python.exe', 'tools\update_checker.py', 'installer\setup.ps1', 'installer\i18n\en.json',
                         'uninstall.bat', 'uninstall.ps1', 'worker_assets\gtasub_subs.pack.sqlite',
-                        'worker_assets\worker_bundle.txt')) {
+                        'worker_assets\worker_bundle.txt', 'tools\install_language.py', 'tools\build_translation_map.py',
+                        'tools\build_full_pack.py', 'installer\manager.ps1', 'installer\manager-i18n\en.json',
+                        'installer\languages.json', 'manager.bat')) {
         Assert (Test-Path -LiteralPath "$loader/GtaNativeSub/$name") "update did not install GtaNativeSub/$name"
     }
     foreach ($legacy in @("$runner/GtaSub", "$loader/AudioProbe.log", "$loader/AudioProbe.state")) {
@@ -153,10 +164,11 @@ try {
     Assert ($update.Output.Contains('Updated from 0.4.8')) "update message missing: $($update.Output)"
 
     # --- 2. Repair keeps settings; preview through install.ps1 changes nothing ------
-    $repair = Invoke-Setup "$package/installer/setup.ps1" @{ Action = 'Repair'; Yes = $true; Language = 'en'; RunnerPath = $runner; NoPause = $true }
+    # Legacy plugins\ copy, addressed explicitly for maintenance.
+    $repair = Invoke-Setup "$package/installer/setup.ps1" @{ Action = 'Repair'; Yes = $true; Language = 'en'; RunnerPath = $runner; LoaderDirectory = 'plugins'; NoPause = $true }
     Assert ($repair.Code -eq 0 -and $repair.Output.Contains('REINSTALL_OK|')) "repair failed: $($repair.Output)"
     Assert ((Get-Content "$loader/GtaNativeSub/config.ini" -Raw).Contains('enabled=0')) 'repair lost the player settings'
-    $dry = Invoke-Setup "$package/installer/install.ps1" @{ SearchRoot = $runner; DryRun = $true }
+    $dry = Invoke-Setup "$package/installer/install.ps1" @{ RunnerPath = $runner; GamePath = $game; LoaderDirectory = 'plugins'; DryRun = $true }
     Assert ($dry.Code -eq 0 -and $dry.Output.Contains('Preview only')) "dry run failed: $($dry.Output)"
     Assert ((Get-Content "$loader/GtaNativeSub/config.ini" -Raw).Contains('enabled=0')) 'dry run changed the install'
 
@@ -216,6 +228,8 @@ try {
     Assert ($unowned.Output.Contains('Kept')) "the kept file must be reported: $($unowned.Output)"
 
     # --- 7. Several installs at once: -All removes every copy -----------------------
+    # Creates a legacy plugins\ copy through the explicit override alongside a
+    # mods\ install, then checks that -All removes both.
     foreach ($target in @(@{ Runner = $runner; Folder = 'plugins' }, @{ Runner = $modsRunner; Folder = 'mods' })) {
         $install = Invoke-Setup "$package/installer/install.ps1" @{ RunnerPath = $target.Runner; GamePath = $game; LoaderDirectory = $target.Folder; Yes = $true }
         Assert ($install.Code -eq 0) "install failed: $($install.Output)"
@@ -353,15 +367,32 @@ try {
         Assert (Test-Path -LiteralPath "$interactiveRunner/mods/GtaNativeSub/$name") "install did not ship the in-folder updater: $name"
     }
 
-    # --- 10. Active loader detection: VODKA + ViceHook/OpenSix must pick mods --------
-    # The VODKA Continued runner keeps its stale VISE files (vise_core.dll and a
-    # populated plugins\ folder) after ViceHook / OpenSix take over: the active
-    # loader then reads mods\ (ViceHook loads the .asi files beside it), while
-    # plugins\ is no longer loaded. Auto-detection must follow the active loader.
+    # --- 10. Loader targets: only mods\ (ViceHook/OpenSix/ScriptHook VI) is offered -----
+    # Pure VISE layout: vise_core.dll + plugins\ with an old GtaNativeSub copy and
+    # no supported loader. Auto install/update must refuse to write plugins and
+    # must leave the legacy copy and other mods untouched.
+    $viseLoader = "$runner/plugins"
+    New-Item -ItemType Directory -Force -Path "$viseLoader/GtaNativeSub" | Out-Null
+    Set-Content -LiteralPath "$viseLoader/GtaNativeSub.asi" -Value 'old-vise-asi' -Encoding UTF8
+    Set-Content -LiteralPath "$viseLoader/GtaNativeSub/NOTICE.txt" -Value 'GtaNativeSub 0.4.8' -Encoding UTF8
+    Set-Content -LiteralPath "$viseLoader/GtaNativeSub/config.ini" -Value '; old VISE config' -Encoding UTF8
+    Set-Content -LiteralPath "$viseLoader/OtherMod.asi" -Value 'vise-other-mod' -Encoding UTF8
     $viseAuto = Invoke-Setup "$package/installer/install.ps1" @{ RunnerPath = $runner; GamePath = $game; Yes = $true }
-    Assert ($viseAuto.Code -eq 0 -and $viseAuto.Output.Contains('INSTALL_OK|')) "pure VISE auto install failed: $($viseAuto.Output)"
-    Assert (Test-Path -LiteralPath "$runner/plugins/GtaNativeSub.asi") 'pure VISE runner must install into plugins'
-    Assert (-not (Test-Path -LiteralPath "$runner/mods/GtaNativeSub.asi")) 'pure VISE runner must not install into mods'
+    Assert ($viseAuto.Code -eq 1) "pure VISE auto install must fail (no supported loader): $($viseAuto.Output)"
+    Assert ($viseAuto.Output -match 'ViceHook|OpenSix|ScriptHook') "pure VISE error must name the supported loaders: $($viseAuto.Output)"
+    Assert ((Get-Content -LiteralPath "$viseLoader/GtaNativeSub.asi" -Raw).Trim() -eq 'old-vise-asi') 'pure VISE auto install modified the legacy plugins copy'
+    Assert ((Get-Content -LiteralPath "$viseLoader/OtherMod.asi" -Raw).Trim() -eq 'vise-other-mod') 'pure VISE auto install touched another mod in plugins'
+    Assert (-not (Test-Path -LiteralPath "$runner/mods/GtaNativeSub.asi")) 'pure VISE auto install wrote to mods'
+    $viseUpdate = Invoke-Setup "$package/installer/reinstall.ps1" @{ RunnerPath = $runner; GamePath = $game; Execute = $true; Yes = $true }
+    Assert ($viseUpdate.Code -eq 1) "pure VISE auto update must not target plugins: $($viseUpdate.Output)"
+    Assert ((Get-Content -LiteralPath "$viseLoader/GtaNativeSub.asi" -Raw).Trim() -eq 'old-vise-asi') 'pure VISE auto update modified the legacy plugins copy'
+    # A legacy plugins copy can still be removed: with no supported loader,
+    # uninstall keeps it as a cleanup candidate; -All removes every copy.
+    $viseRemove = Invoke-Setup "$package/installer/uninstall.ps1" @{ RunnerPath = $runner; Execute = $true; Yes = $true }
+    Assert ($viseRemove.Code -eq 0 -and $viseRemove.Output.Contains('UNINSTALL_OK|')) "legacy plugins uninstall failed: $($viseRemove.Output)"
+    Assert ($viseRemove.Output.Contains('plugins')) "legacy uninstall must report the plugins folder: $($viseRemove.Output)"
+    Assert (-not (Test-Path -LiteralPath "$viseLoader/GtaNativeSub.asi")) 'legacy plugins copy was not removed'
+    Assert ((Get-Content -LiteralPath "$viseLoader/OtherMod.asi" -Raw).Trim() -eq 'vise-other-mod') 'legacy plugins uninstall touched another mod'
 
     $dualRunner = "$fixture/dual-runner"
     New-Item -ItemType Directory -Force -Path "$dualRunner/plugins/GtaNativeSub", "$dualRunner/mods/GtaNativeSub" | Out-Null
@@ -375,6 +406,12 @@ try {
     Set-Content -LiteralPath "$dualRunner/plugins/GtaNativeSub/config.ini" -Value '; old plugin config' -Encoding UTF8
     Set-Content -LiteralPath "$dualRunner/plugins/OtherMod.asi" -Value 'other-plugin-mod' -Encoding UTF8
     Set-Content -LiteralPath "$dualRunner/mods/OtherMod.asi" -Value 'other-mods-mod' -Encoding UTF8
+
+    # The active loader is mods\: an update must not fall back to the stale
+    # plugins\ copy when nothing is installed in mods\ yet.
+    $dualLegacyUpdate = Invoke-Setup "$package/installer/reinstall.ps1" @{ RunnerPath = $dualRunner; GamePath = $game; Execute = $true; Yes = $true }
+    Assert ($dualLegacyUpdate.Code -eq 1) "update with an active mods loader must not target plugins: $($dualLegacyUpdate.Output)"
+    Assert ((Get-Content -LiteralPath "$dualRunner/plugins/GtaNativeSub.asi" -Raw).Trim() -eq 'old-plugin-asi') 'update fell back to the legacy plugins copy'
 
     $dual = Invoke-Setup "$package/installer/install.ps1" @{ RunnerPath = $dualRunner; GamePath = $game; Yes = $true }
     Assert ($dual.Code -eq 0 -and $dual.Output.Contains('INSTALL_OK|')) "dual-folder auto install failed: $($dual.Output)"
@@ -402,13 +439,33 @@ try {
     $dualRecord = Get-Content -LiteralPath "$dualRunner/mods/GtaNativeSub/install.json" -Raw -Encoding UTF8 | ConvertFrom-Json
     Assert ($dualRecord.version -eq $version -and $dualRecord.loader_path -ieq [IO.Path]::GetFullPath("$dualRunner/mods")) 'runner update wrote the wrong record'
 
-    # Explicit -LoaderDirectory still wins over the active-loader default.
-    $dualModsBefore = (Get-FileHash -LiteralPath "$dualRunner/mods/GtaNativeSub.asi").Hash
-    $explicit = Invoke-Setup "$package/installer/install.ps1" @{ RunnerPath = $dualRunner; GamePath = $game; LoaderDirectory = 'plugins'; Yes = $true }
-    Assert ($explicit.Code -eq 0) "explicit plugins install failed: $($explicit.Output)"
-    Assert ((Get-FileHash -LiteralPath "$dualRunner/plugins/GtaNativeSub.asi").Hash -eq (Get-FileHash -LiteralPath "$package/GtaNativeSub.asi").Hash) 'explicit -LoaderDirectory plugins did not update plugins'
-    Assert ((Get-FileHash -LiteralPath "$dualRunner/mods/GtaNativeSub.asi").Hash -eq $dualModsBefore) 'explicit plugins install touched the mods copy'
-    Assert ((Get-Content -LiteralPath "$dualRunner/plugins/OtherMod.asi" -Raw).Trim() -eq 'other-plugin-mod') 'explicit plugins install touched another mod'
+    # Explicit -LoaderDirectory mods still targets the active mods folder.
+    Set-Content -LiteralPath "$dualRunner/mods/GtaNativeSub.asi" -Value 'old-mods-before-explicit' -Encoding UTF8
+    $explicitMods = Invoke-Setup "$package/installer/install.ps1" @{ RunnerPath = $dualRunner; GamePath = $game; LoaderDirectory = 'mods'; Yes = $true }
+    Assert ($explicitMods.Code -eq 0) "explicit mods install failed: $($explicitMods.Output)"
+    Assert ((Get-FileHash -LiteralPath "$dualRunner/mods/GtaNativeSub.asi").Hash -eq (Get-FileHash -LiteralPath "$package/GtaNativeSub.asi").Hash) 'explicit -LoaderDirectory mods did not update mods'
+    Assert ((Get-Content -LiteralPath "$dualRunner/plugins/GtaNativeSub.asi" -Raw).Trim() -eq 'old-plugin-asi') 'explicit mods install touched the stale plugins copy'
+    Assert ((Get-Content -LiteralPath "$dualRunner/plugins/OtherMod.asi" -Raw).Trim() -eq 'other-plugin-mod') 'explicit mods install touched another mod in plugins'
+
+    # Default uninstall follows the active mods folder and leaves the legacy
+    # plugins copy for -All / explicit cleanup.
+    $dualRemove = Invoke-Setup "$package/installer/uninstall.ps1" @{ RunnerPath = $dualRunner; Execute = $true; Yes = $true }
+    Assert ($dualRemove.Code -eq 0 -and $dualRemove.Output.Contains('UNINSTALL_OK|')) "default dual uninstall failed: $($dualRemove.Output)"
+    Assert (-not (Test-Path -LiteralPath "$dualRunner/mods/GtaNativeSub.asi")) 'default uninstall did not remove the active mods copy'
+    Assert ((Get-Content -LiteralPath "$dualRunner/plugins/GtaNativeSub.asi" -Raw).Trim() -eq 'old-plugin-asi') 'default uninstall touched the legacy plugins copy'
+    Assert ((Get-Content -LiteralPath "$dualRunner/plugins/OtherMod.asi" -Raw).Trim() -eq 'other-plugin-mod') 'default uninstall touched another mod in plugins'
+    Assert ((Get-Content -LiteralPath "$dualRunner/mods/OtherMod.asi" -Raw).Trim() -eq 'other-mods-mod') 'default uninstall touched another mod in mods'
+    # Backup folder names have one-second resolution; keep the next uninstall of
+    # the same folder out of the previous backup's second.
+    Start-Sleep -Milliseconds 1100
+    $reinstallMods = Invoke-Setup "$package/installer/install.ps1" @{ RunnerPath = $dualRunner; GamePath = $game; LoaderDirectory = 'mods'; Yes = $true }
+    Assert ($reinstallMods.Code -eq 0 -and $reinstallMods.Output.Contains('INSTALL_OK|')) "mods reinstall failed: $($reinstallMods.Output)"
+    $allDual = Invoke-Setup "$package/installer/uninstall.ps1" @{ RunnerPath = $dualRunner; All = $true; Execute = $true; Yes = $true }
+    Assert ($allDual.Code -eq 0 -and ([regex]::Matches($allDual.Output, 'UNINSTALL_OK\|')).Count -eq 2) "-All must remove the active mods copy and the legacy plugins copy: $($allDual.Output)"
+    Assert (-not (Test-Path -LiteralPath "$dualRunner/mods/GtaNativeSub.asi")) '-All left the mods copy behind'
+    Assert (-not (Test-Path -LiteralPath "$dualRunner/plugins/GtaNativeSub.asi")) '-All left the legacy plugins copy behind'
+    Assert ((Get-Content -LiteralPath "$dualRunner/plugins/OtherMod.asi" -Raw).Trim() -eq 'other-plugin-mod') '-All touched another mod in plugins'
+    Assert ((Get-Content -LiteralPath "$dualRunner/mods/OtherMod.asi" -Raw).Trim() -eq 'other-mods-mod') '-All touched another mod in mods'
 
     # OpenSix-only layout: xinput1_4.dll is the OpenSix ASI loader and there is no
     # mods\ViceHook.dll. The PE version resource is the only hint. Build a proxy
@@ -450,6 +507,85 @@ try {
     } else {
         Write-Host 'NOTE: OpenSix version-resource scenario skipped (stock version.dll CompanyName not patchable).'
     }
+
+    # --- 11. Repair keeps installed language assets --------------------------------
+    # A 0.5.3 install using Korean subtitles has data\ko.nsr, a cached ko pack,
+    # a zh-Hans cache, cache files and config locale=ko. Repairing keeps all of
+    # them, keeps the ko active pack, refreshes the zh-Hans cache from the new
+    # package and installs the new zh-Hans.nsr.
+    $langRunner = "$fixture/lang-runner"
+    New-Item -ItemType Directory -Force -Path "$langRunner/mods" | Out-Null
+    Set-Content -LiteralPath "$langRunner/ViceHook.dll" -Value 'fixture-vicehook' -Encoding Ascii
+    Set-Content -LiteralPath "$langRunner/mods/ViceHook.dll" -Value 'fixture-vicehook-3' -Encoding Ascii
+    $newActiveText = (Get-Content -LiteralPath "$package/GtaNativeSub/worker_assets/gtasub_subs.pack.sqlite" -Raw).Trim()
+    $newZhMapText = (Get-Content -LiteralPath "$package/GtaNativeSub/data/zh-Hans.nsr" -Raw).Trim()
+    $langInstall = Invoke-Setup "$package/installer/install.ps1" @{ RunnerPath = $langRunner; GamePath = $game; LoaderDirectory = 'mods'; Yes = $true }
+    Assert ($langInstall.Code -eq 0 -and $langInstall.Output.Contains('INSTALL_OK|')) "language fixture install failed: $($langInstall.Output)"
+    $langDir = "$langRunner/mods/GtaNativeSub"
+    $langConfigPath = "$langDir/config.ini"
+    $koConfig = [IO.File]::ReadAllText($langConfigPath)
+    $koConfig = $koConfig -replace '(?m)^locale=[^\r\n]*', 'locale=ko' -replace '(?m)^database=[^\r\n]*', 'database=data\ko.nsr' -replace '(?m)^enabled=[^\r\n]*', 'enabled=0'
+    [IO.File]::WriteAllText($langConfigPath, $koConfig)
+    New-Item -ItemType Directory -Force -Path "$langDir/data", "$langDir/worker_assets/packs", "$langDir/worker_assets/cache/audio" | Out-Null
+    Set-Content -LiteralPath "$langDir/data/ko.nsr" -Value 'old-ko-map' -Encoding UTF8
+    Set-Content -LiteralPath "$langDir/worker_assets/packs/gtasub_subs.ko.pack.sqlite" -Value 'old-ko-pack' -Encoding UTF8
+    Set-Content -LiteralPath "$langDir/worker_assets/packs/gtasub_subs.zh-Hans.pack.sqlite" -Value 'old-zh-cache' -Encoding UTF8
+    Set-Content -LiteralPath "$langDir/worker_assets/cache/audio/entry.bin" -Value 'old-cache' -Encoding UTF8
+    Set-Content -LiteralPath "$langDir/worker_assets/gtasub_subs.pack.sqlite" -Value 'old-ko-active' -Encoding UTF8
+
+    $langUpdate = Invoke-Setup "$package/installer/reinstall.ps1" @{ RunnerPath = $langRunner; GamePath = $game; LoaderDirectory = 'mods'; Execute = $true; Yes = $true }
+    Assert ($langUpdate.Code -eq 0 -and $langUpdate.Output.Contains('REINSTALL_OK|')) "language-preserving repair failed: $($langUpdate.Output)"
+    Assert ((Get-Content -LiteralPath "$langDir/data/ko.nsr" -Raw).Trim() -eq 'old-ko-map') 'repair lost data\ko.nsr'
+    Assert ((Get-Content -LiteralPath "$langDir/worker_assets/packs/gtasub_subs.ko.pack.sqlite" -Raw).Trim() -eq 'old-ko-active') 'repair did not sync the cached ko pack with the active pack'
+    Assert ((Get-Content -LiteralPath "$langDir/worker_assets/cache/audio/entry.bin" -Raw).Trim() -eq 'old-cache') 'repair lost worker_assets\cache'
+    Assert ((Get-Content -LiteralPath "$langDir/worker_assets/gtasub_subs.pack.sqlite" -Raw).Trim() -eq 'old-ko-active') 'repair switched the active pack away from ko'
+    Assert ((Get-Content -LiteralPath "$langDir/worker_assets/packs/gtasub_subs.zh-Hans.pack.sqlite" -Raw).Trim() -eq $newActiveText) 'repair did not refresh the zh-Hans cache from the new package'
+    Assert ((Get-Content -LiteralPath "$langDir/data/zh-Hans.nsr" -Raw).Trim() -eq $newZhMapText) 'repair did not install the new zh-Hans map'
+    $langConfigAfter = Get-Content -LiteralPath $langConfigPath -Raw
+    Assert ($langConfigAfter.Contains('locale=ko') -and $langConfigAfter.Contains('database=data\ko.nsr')) 'repair lost the active language in config.ini'
+    Assert ($langConfigAfter.Contains('enabled=0')) 'repair lost player settings'
+    $langBackup = Get-ChildItem "$langRunner/mods/.disabled" -Directory -Filter 'GtaNativeSub-*-to-*-backup-*' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    Assert ($null -ne $langBackup -and (Test-Path -LiteralPath (Join-Path $langBackup.FullName 'nsr-backup.json'))) 'repair backup record missing'
+    Assert (Test-Path -LiteralPath (Join-Path $langBackup.FullName 'mods\GtaNativeSub\worker_assets\gtasub_subs.pack.sqlite')) 'backup did not keep the old active pack'
+    Assert ((Get-Content -LiteralPath (Join-Path $langBackup.FullName 'mods\GtaNativeSub\data\ko.nsr') -Raw).Trim() -eq 'old-ko-map') 'backup did not keep data\ko.nsr'
+    Assert ((Get-Content -LiteralPath (Join-Path $langBackup.FullName 'mods\GtaNativeSub\worker_assets\packs\gtasub_subs.ko.pack.sqlite') -Raw).Trim() -eq 'old-ko-pack') 'backup did not keep the stale cached ko pack'
+    Assert (-not (Test-Path -LiteralPath (Join-Path $langBackup.FullName 'language-preserve'))) 'language assets should be restored from the verified backup, not a second copy'
+
+    # Active language zh-Hans: the new package active pack wins and the stale
+    # zh-Hans cache is refreshed, while the ko assets stay available.
+    Start-Sleep -Milliseconds 1100
+    $zhConfig = [IO.File]::ReadAllText($langConfigPath)
+    $zhConfig = $zhConfig -replace '(?m)^locale=[^\r\n]*', 'locale=zh-Hans' -replace '(?m)^database=[^\r\n]*', 'database=data\zh-Hans.nsr'
+    [IO.File]::WriteAllText($langConfigPath, $zhConfig)
+    Set-Content -LiteralPath "$langDir/worker_assets/gtasub_subs.pack.sqlite" -Value 'old-zh-active' -Encoding UTF8
+    Set-Content -LiteralPath "$langDir/worker_assets/packs/gtasub_subs.zh-Hans.pack.sqlite" -Value 'old-zh-cache-2' -Encoding UTF8
+    Set-Content -LiteralPath "$langDir/worker_assets/cache/audio/entry2.bin" -Value 'old-cache-2' -Encoding UTF8
+    $zhRepair = Invoke-Setup "$package/installer/setup.ps1" @{ Action = 'Repair'; Yes = $true; Language = 'en'; RunnerPath = $langRunner; LoaderDirectory = 'mods'; NoPause = $true }
+    Assert ($zhRepair.Code -eq 0 -and $zhRepair.Output.Contains('REINSTALL_OK|')) "zh-Hans repair failed: $($zhRepair.Output)"
+    Assert ((Get-Content -LiteralPath "$langDir/worker_assets/gtasub_subs.pack.sqlite" -Raw).Trim() -eq $newActiveText) 'zh-Hans repair did not activate the new package pack'
+    Assert ((Get-Content -LiteralPath "$langDir/worker_assets/packs/gtasub_subs.zh-Hans.pack.sqlite" -Raw).Trim() -eq $newActiveText) 'zh-Hans repair did not refresh the zh-Hans cache'
+    Assert ((Get-Content -LiteralPath "$langDir/data/zh-Hans.nsr" -Raw).Trim() -eq $newZhMapText) 'zh-Hans repair did not install the new map'
+    Assert ((Get-Content -LiteralPath "$langDir/data/ko.nsr" -Raw).Trim() -eq 'old-ko-map') 'zh-Hans repair lost data\ko.nsr'
+    Assert ((Get-Content -LiteralPath "$langDir/worker_assets/packs/gtasub_subs.ko.pack.sqlite" -Raw).Trim() -eq 'old-ko-active') 'zh-Hans repair lost the cached ko pack'
+    Assert ((Get-Content -LiteralPath "$langDir/worker_assets/cache/audio/entry.bin" -Raw).Trim() -eq 'old-cache') 'zh-Hans repair lost earlier cache files'
+    Assert ((Get-Content -LiteralPath "$langDir/worker_assets/cache/audio/entry2.bin" -Raw).Trim() -eq 'old-cache-2') 'zh-Hans repair lost current cache files'
+    $zhConfigAfter = Get-Content -LiteralPath $langConfigPath -Raw
+    Assert ($zhConfigAfter.Contains('locale=zh-Hans') -and $zhConfigAfter.Contains('database=data\zh-Hans.nsr')) 'zh-Hans repair lost the active language in config.ini'
+
+    # Locale ko without an old active pack: keep the new zh-Hans active pack,
+    # refresh the zh-Hans cache and still restore the other ko assets.
+    Start-Sleep -Milliseconds 1100
+    $missingConfig = [IO.File]::ReadAllText($langConfigPath)
+    $missingConfig = $missingConfig -replace '(?m)^locale=[^\r\n]*', 'locale=ko' -replace '(?m)^database=[^\r\n]*', 'database=data\ko.nsr'
+    [IO.File]::WriteAllText($langConfigPath, $missingConfig)
+    Remove-Item -LiteralPath "$langDir/worker_assets/gtasub_subs.pack.sqlite" -Force
+    Set-Content -LiteralPath "$langDir/worker_assets/packs/gtasub_subs.zh-Hans.pack.sqlite" -Value 'old-zh-cache-3' -Encoding UTF8
+    $missing = Invoke-Setup "$package/installer/setup.ps1" @{ Action = 'Repair'; Yes = $true; Language = 'en'; RunnerPath = $langRunner; LoaderDirectory = 'mods'; NoPause = $true }
+    Assert ($missing.Code -eq 0 -and $missing.Output.Contains('REINSTALL_OK|')) "repair without an active pack failed: $($missing.Output)"
+    Assert ((Get-Content -LiteralPath "$langDir/worker_assets/gtasub_subs.pack.sqlite" -Raw).Trim() -eq $newActiveText) 'repair without an old active pack must keep the new zh-Hans active pack'
+    Assert ((Get-Content -LiteralPath "$langDir/worker_assets/packs/gtasub_subs.zh-Hans.pack.sqlite" -Raw).Trim() -eq $newActiveText) 'repair without an old active pack did not refresh the zh-Hans cache'
+    Assert ((Get-Content -LiteralPath "$langDir/data/ko.nsr" -Raw).Trim() -eq 'old-ko-map') 'repair without an old active pack lost data\ko.nsr'
+    Assert ((Get-Content -LiteralPath "$langDir/worker_assets/packs/gtasub_subs.ko.pack.sqlite" -Raw).Trim() -eq 'old-ko-active') 'repair without an old active pack lost the cached ko pack'
 
     Write-Host 'INSTALLER_FIXTURE_TEST_OK'
 } finally {

@@ -12,7 +12,6 @@
 #include <string>
 
 #include "i18n.h"
-#include "update.h"
 #include "version.h"
 
 namespace nsr {
@@ -26,8 +25,7 @@ enum PanelTab : int {
     kTabCategories = 1,  // caption categories -> per-category style page
     kTabPlacement = 2,   // placement ranges
     kTabPanel = 3,       // display / translation language, hotkey, maintenance
-    kTabUpdate = 4,      // mod + translation update check and opt-in download
-    kTabCount = 5
+    kTabCount = 4
 };
 
 // Stable logical item ids (the order of items on each page lives in kTabItems).
@@ -50,32 +48,21 @@ constexpr int kItemCategoryFirst = 15;  // one row per caption category
 constexpr int kItemReload = kItemCategoryFirst + kCaptionCategoryCount;
 constexpr int kItemReset = kItemReload + 1;
 constexpr int kItemClose = kItemReset + 1;
-constexpr int kItemCheckUpdates = kItemClose + 1;
-constexpr int kItemUpdateMod = kItemCheckUpdates + 1;
-constexpr int kItemUpdateTranslation = kItemUpdateMod + 1;
-constexpr int kItemUpdateInfo = kItemUpdateTranslation + 1;
 
 // Category detail page rows (index = kDetailFirst + field).
 constexpr int kDetailFirst = 100;
 constexpr int kDetailShow = 0;
-constexpr int kDetailPosition = 1;
-constexpr int kDetailScale = 2;
-constexpr int kDetailSpeakerColor = 3;
-constexpr int kDetailTextColor = 4;
-constexpr int kDetailOutlineColor = 5;
-constexpr int kDetailBack = 6;
-constexpr int kDetailCount = 7;
-
-// Update confirmation page: page_ = kUpdateConfirmBase + kind (0 mod, 1 translation).
-constexpr int kUpdateConfirmBase = 200;
-constexpr int kUpdateConfirmCount = 2;
-constexpr int kConfirmFirst = 300;
-constexpr int kConfirmYes = kConfirmFirst;
-constexpr int kConfirmNo = kConfirmFirst + 1;
-constexpr int kConfirmCount = 2;
+constexpr int kDetailLabel = 1;
+constexpr int kDetailPosition = 2;
+constexpr int kDetailScale = 3;
+constexpr int kDetailSpeakerColor = 4;
+constexpr int kDetailTextColor = 5;
+constexpr int kDetailOutlineColor = 6;
+constexpr int kDetailBack = 7;
+constexpr int kDetailCount = 8;
 
 constexpr int kMaxTabItems = 7;
-constexpr int kTabItemCount[kTabCount] = {7, 6, 5, 6, 4};
+constexpr int kTabItemCount[kTabCount] = {7, 6, 5, 6};
 constexpr int kTabItems[kTabCount][kMaxTabItems] = {
     {kItemEnabled, kItemFuzzy, kItemThreshold, kItemMargin, kItemAnyCaller, kItemLogMatches,
      kItemCaptionRender},
@@ -84,7 +71,6 @@ constexpr int kTabItems[kTabCount][kMaxTabItems] = {
     {kItemTopY, kItemBottomY, kItemSideY, kItemSideWidth, kItemSideInset, -1, -1},
     {kItemMenuLanguage, kItemTranslationLanguage, kItemMenuHotkey, kItemReload, kItemReset,
      kItemClose, -1},
-    {kItemCheckUpdates, kItemUpdateMod, kItemUpdateTranslation, kItemUpdateInfo, -1, -1, -1},
 };
 
 const char* const kBadge = NSR_VERSION;
@@ -281,29 +267,6 @@ void Menu::SetLocale(const std::string& locale) {
     overlay::InvalidatePanel();
 }
 
-void Menu::SetUpdateState(const update::Result& result) {
-    {
-        std::lock_guard<std::mutex> guard(status_lock_);
-        update_state_ = result;
-    }
-    overlay::InvalidatePanel();
-}
-
-std::string Menu::UpdateStateText() const {
-    std::lock_guard<std::mutex> guard(status_lock_);
-    char buffer[384]{};
-    std::snprintf(buffer, sizeof(buffer),
-                  "busy=%d mod=%s/%s mod_available=%d translation=%s/%s translation_available=%d "
-                  "message=%s error=%d",
-                  update_state_.busy ? 1 : 0, update_state_.mod_local.c_str(),
-                  update_state_.mod_remote.c_str(), update_state_.mod_available ? 1 : 0,
-                  update_state_.translation_local.c_str(),
-                  update_state_.translation_remote.c_str(),
-                  update_state_.translation_available ? 1 : 0,
-                  update_state_.message.c_str(), update_state_.error.empty() ? 0 : 1);
-    return buffer;
-}
-
 void Menu::SetLibraries(std::vector<TranslationLibrary> libraries, int selected) {
     int count = 0;
     {
@@ -371,8 +334,7 @@ overlay::PanelModel Menu::BuildModel() const {
 
     const int tab = std::clamp(tab_.load(std::memory_order_relaxed), 0, kTabCount - 1);
     model.tabs = {Tr(language, kStrTabGeneral), Tr(language, kStrTabCategories),
-                  Tr(language, kStrTabPlacement), Tr(language, kStrTabPanel),
-                  Tr(language, kStrTabUpdate)};
+                  Tr(language, kStrTabPlacement), Tr(language, kStrTabPanel)};
     model.active_tab = tab;
 
     const auto section = [&model](const char* label) {
@@ -427,26 +389,15 @@ overlay::PanelModel Menu::BuildModel() const {
         model.rows.push_back(std::move(row));
     };
 
-    if (page >= kUpdateConfirmBase && page < kUpdateConfirmBase + kUpdateConfirmCount) {
-        // Explicit Yes/No confirmation before any update is downloaded.
-        model.active_tab = kTabUpdate;
-        model.cursor = std::clamp(cursor_.load(std::memory_order_relaxed), kConfirmFirst,
-                                  kConfirmFirst + kConfirmCount - 1);
-        section(Tr(language, kStrUpdateConfirmTitle));
-        action(kConfirmYes);
-        action(kConfirmNo);
-        model.footer = Tr(language, kStrFooterConfirm);
-        return model;
-    }
-
     if (page >= 0 && page < kCaptionCategoryCount) {
-        // Category style page: show switch, position, font size and the three
-        // colours for this category only.
+        // Category style page: show and source-label switches, position, font
+        // size and the three colours for this category only.
         model.active_tab = kTabCategories;
         model.cursor = std::clamp(cursor_.load(std::memory_order_relaxed), kDetailFirst,
                                   kDetailFirst + kDetailCount - 1);
         section(Tr(language, CategoryStringId(page)));
         toggle(kDetailFirst + kDetailShow);
+        toggle(kDetailFirst + kDetailLabel);
         number(kDetailFirst + kDetailPosition);
         number(kDetailFirst + kDetailScale);
         color(kDetailFirst + kDetailSpeakerColor);
@@ -485,7 +436,7 @@ overlay::PanelModel Menu::BuildModel() const {
             number(kItemSideWidth);
             number(kItemSideInset);
             break;
-        default:
+        case kTabPanel:
             section(Tr(language, kStrSectionPanel));
             number(kItemMenuLanguage);
             number(kItemTranslationLanguage);
@@ -495,14 +446,8 @@ overlay::PanelModel Menu::BuildModel() const {
             action(kItemReset);
             action(kItemClose);
             break;
-        case kTabUpdate:
-            section(Tr(language, kStrSectionUpdate));
-            action(kItemCheckUpdates);
-            action(kItemUpdateMod);
-            action(kItemUpdateTranslation);
-            number(kItemUpdateInfo);
-            model.footer = Tr(language, kStrFooterUpdate);
-            return model;
+        default:
+            break;
     }
     model.footer = Tr(language, kStrFooterMain);
     return model;
@@ -535,6 +480,8 @@ bool Menu::value_on(int index) const {
         page < kCaptionCategoryCount) {
         if (index == kDetailFirst + kDetailShow)
             return live_->category_show[page].load(std::memory_order_relaxed);
+        if (index == kDetailFirst + kDetailLabel)
+            return live_->category_label[page].load(std::memory_order_relaxed);
         return false;
     }
     const int category = CategoryOfItem(index);
@@ -609,11 +556,7 @@ void Menu::Open() {
     held_key_.store(0, std::memory_order_release);
     overlay::SetMenuInputCapture(true);
     const int page = page_.load(std::memory_order_relaxed);
-    if (page >= kUpdateConfirmBase && page < kUpdateConfirmBase + kUpdateConfirmCount) {
-        cursor_.store(std::clamp(cursor_.load(), kConfirmFirst,
-                                 kConfirmFirst + kConfirmCount - 1),
-                      std::memory_order_relaxed);
-    } else if (page >= 0 && page < kCaptionCategoryCount) {
+    if (page >= 0 && page < kCaptionCategoryCount) {
         cursor_.store(std::clamp(cursor_.load(), kDetailFirst, kDetailFirst + kDetailCount - 1),
                       std::memory_order_relaxed);
     } else {
@@ -665,24 +608,9 @@ void Menu::EnterDetail(int category) {
     overlay::InvalidatePanel();
 }
 
-void Menu::EnterUpdateConfirm(int kind) {
-    if (kind < 0 || kind >= kUpdateConfirmCount) return;
-    tab_.store(kTabUpdate, std::memory_order_relaxed);
-    const int slot = SlotOfItem(kTabUpdate, cursor_.load(std::memory_order_relaxed));
-    if (slot >= 0) tab_cursor_[kTabUpdate].store(slot, std::memory_order_relaxed);
-    page_.store(kUpdateConfirmBase + kind, std::memory_order_relaxed);
-    cursor_.store(kConfirmYes, std::memory_order_relaxed);
-    overlay::InvalidatePanel();
-}
-
 void Menu::ExitDetail() {
     const int page = page_.exchange(-1, std::memory_order_relaxed);
-    if (page >= kUpdateConfirmBase && page < kUpdateConfirmBase + kUpdateConfirmCount) {
-        tab_.store(kTabUpdate, std::memory_order_relaxed);
-        const int saved = std::clamp(tab_cursor_[kTabUpdate].load(std::memory_order_relaxed), 0,
-                                     kTabItemCount[kTabUpdate] - 1);
-        cursor_.store(ItemAtSlot(kTabUpdate, saved), std::memory_order_relaxed);
-    } else if (page >= 0 && page < kCaptionCategoryCount) {
+    if (page >= 0 && page < kCaptionCategoryCount) {
         tab_.store(kTabCategories, std::memory_order_relaxed);
         tab_cursor_[kTabCategories].store(page, std::memory_order_relaxed);
         cursor_.store(kItemCategoryFirst + page, std::memory_order_relaxed);
@@ -692,12 +620,7 @@ void Menu::ExitDetail() {
 
 void Menu::MoveCursor(int delta) {
     const int page = page_.load(std::memory_order_relaxed);
-    if (page >= kUpdateConfirmBase && page < kUpdateConfirmBase + kUpdateConfirmCount) {
-        int slot = cursor_.load(std::memory_order_relaxed) - kConfirmFirst;
-        if (slot < 0 || slot >= kConfirmCount) slot = 0;
-        slot = ((slot + delta) % kConfirmCount + kConfirmCount) % kConfirmCount;
-        cursor_.store(kConfirmFirst + slot, std::memory_order_relaxed);
-    } else if (page >= 0 && page < kCaptionCategoryCount) {
+    if (page >= 0 && page < kCaptionCategoryCount) {
         int slot = cursor_.load(std::memory_order_relaxed) - kDetailFirst;
         if (slot < 0 || slot >= kDetailCount) slot = 0;
         slot = ((slot + delta) % kDetailCount + kDetailCount) % kDetailCount;
@@ -730,6 +653,12 @@ void Menu::DetailAdjust(int delta) {
         case kDetailShow: {
             const bool value = !live_->category_show[page].load(std::memory_order_relaxed);
             live_->category_show[page].store(value, std::memory_order_relaxed);
+            MarkChanged(kMenuActionSave);
+            break;
+        }
+        case kDetailLabel: {
+            const bool value = !live_->category_label[page].load(std::memory_order_relaxed);
+            live_->category_label[page].store(value, std::memory_order_relaxed);
             MarkChanged(kMenuActionSave);
             break;
         }
@@ -912,15 +841,6 @@ void Menu::Adjust(int delta) {
 void Menu::Activate() {
     const int cursor = cursor_.load(std::memory_order_relaxed);
     const int page = page_.load(std::memory_order_relaxed);
-    if (page >= kUpdateConfirmBase && page < kUpdateConfirmBase + kUpdateConfirmCount) {
-        if (cursor == kConfirmYes) {
-            const unsigned action =
-                (page == kUpdateConfirmBase) ? kMenuActionUpdateMod : kMenuActionUpdateTranslation;
-            actions_.fetch_or(action, std::memory_order_acq_rel);
-        }
-        ExitDetail();
-        return;
-    }
     if (page >= 0 && page < kCaptionCategoryCount) {
         const int field = cursor - kDetailFirst;
         if (field == kDetailBack)
@@ -955,28 +875,6 @@ void Menu::Activate() {
         case kItemClose:
             Close();
             break;
-        case kItemCheckUpdates:
-            actions_.fetch_or(kMenuActionCheckUpdates, std::memory_order_acq_rel);
-            overlay::InvalidatePanel();
-            break;
-        case kItemUpdateMod: {
-            bool available = false;
-            {
-                std::lock_guard<std::mutex> guard(status_lock_);
-                available = update_state_.mod_available;
-            }
-            if (available) EnterUpdateConfirm(0);
-            break;
-        }
-        case kItemUpdateTranslation: {
-            bool available = false;
-            {
-                std::lock_guard<std::mutex> guard(status_lock_);
-                available = update_state_.translation_available;
-            }
-            if (available) EnterUpdateConfirm(1);
-            break;
-        }
         default:
             Adjust(1);
             break;
@@ -1085,15 +983,11 @@ int32_t Menu::OnCommand(const vise_pause_command_v1* command) {
 std::string Menu::Label(int index) const {
     const int language = CurrentLanguage();
     const int page = page_.load(std::memory_order_relaxed);
-    if (index >= kConfirmFirst && index < kConfirmFirst + kConfirmCount &&
-        page >= kUpdateConfirmBase && page < kUpdateConfirmBase + kUpdateConfirmCount) {
-        return index == kConfirmYes ? Tr(language, kStrUpdateConfirmYes)
-                                    : Tr(language, kStrUpdateConfirmNo);
-    }
     if (index >= kDetailFirst && index < kDetailFirst + kDetailCount && page >= 0 &&
         page < kCaptionCategoryCount) {
         switch (index - kDetailFirst) {
             case kDetailShow: return Tr(language, kStrDetailShow);
+            case kDetailLabel: return Tr(language, kStrDetailLabel);
             case kDetailPosition: return Tr(language, kStrDetailPosition);
             case kDetailScale: return Tr(language, kStrDetailScale);
             case kDetailSpeakerColor: return Tr(language, kStrDetailSpeakerColor);
@@ -1124,10 +1018,6 @@ std::string Menu::Label(int index) const {
         case kItemReload: return Tr(language, kStrReload);
         case kItemReset: return Tr(language, kStrReset);
         case kItemClose: return Tr(language, kStrClose);
-        case kItemCheckUpdates: return Tr(language, kStrCheckUpdates);
-        case kItemUpdateMod: return Tr(language, kStrUpdateMod);
-        case kItemUpdateTranslation: return Tr(language, kStrUpdateTranslation);
-        case kItemUpdateInfo: return Tr(language, kStrUpdateInfo);
         default: return {};
     }
 }
@@ -1139,18 +1029,13 @@ std::string Menu::Value(int index) const {
         return std::string(Tr(language, value ? kStrOn : kStrOff));
     };
     const int page = page_.load(std::memory_order_relaxed);
-    if (index >= kConfirmFirst && index < kConfirmFirst + kConfirmCount &&
-        page >= kUpdateConfirmBase && page < kUpdateConfirmBase + kUpdateConfirmCount) {
-        std::lock_guard<std::mutex> guard(status_lock_);
-        if (index == kConfirmNo) return "Esc";
-        return page == kUpdateConfirmBase ? update_state_.mod_remote
-                                          : update_state_.translation_remote;
-    }
     if (index >= kDetailFirst && index < kDetailFirst + kDetailCount && page >= 0 &&
         page < kCaptionCategoryCount) {
         switch (index - kDetailFirst) {
             case kDetailShow:
                 return on_off(live_->category_show[page].load(std::memory_order_relaxed));
+            case kDetailLabel:
+                return on_off(live_->category_label[page].load(std::memory_order_relaxed));
             case kDetailPosition:
                 return PositionLabel(language,
                                      std::clamp(live_->category_pos[page].load(std::memory_order_relaxed),
@@ -1223,52 +1108,6 @@ std::string Menu::Value(int index) const {
         case kItemReload: return "Enter";
         case kItemReset: return "Enter";
         case kItemClose: return "Esc";
-        case kItemCheckUpdates: return "Enter";
-        case kItemUpdateMod:
-        case kItemUpdateTranslation: {
-            std::lock_guard<std::mutex> guard(status_lock_);
-            const bool available = index == kItemUpdateMod ? update_state_.mod_available
-                                                           : update_state_.translation_available;
-            const std::string& local = index == kItemUpdateMod ? update_state_.mod_local
-                                                               : update_state_.translation_local;
-            const std::string& remote = index == kItemUpdateMod ? update_state_.mod_remote
-                                                                : update_state_.translation_remote;
-            std::string shown_local = local;
-            // Keep the version chip compact: "2026.12.27-f2023929" -> "f2023929".
-            if (index == kItemUpdateTranslation) {
-                const size_t dash = shown_local.rfind('-');
-                if (dash != std::string::npos) shown_local = shown_local.substr(dash + 1);
-            }
-            if (available && !remote.empty())
-                return (shown_local.empty() ? std::string() : shown_local + " \xE2\x86\x92 ") +
-                       remote;
-            if (local.empty() && remote.empty()) return "...";
-            return std::string(Tr(language, kStrUpdateUpToDate)) + " \xC2\xB7 " +
-                   (shown_local.empty() ? remote : shown_local);
-        }
-        case kItemUpdateInfo: {
-            std::lock_guard<std::mutex> guard(status_lock_);
-            if (update_state_.busy)
-                return Tr(language, update_state_.message.empty() ? kStrUpdateChecking
-                                                                  : kStrUpdateDownloading);
-            if (!update_state_.error.empty()) {
-                std::string detail = update_state_.error;
-                if (detail.size() > 48) detail.resize(48);
-                return std::string(Tr(language, kStrUpdateOffline)) + ": " + detail;
-            }
-            if (update_state_.message.find("downloaded") != std::string::npos ||
-                update_state_.message.find("applied") != std::string::npos)
-                return Tr(language, kStrUpdateReady);
-            if (!update_state_.checked_at.empty()) {
-                // "2026-12-30T05:10:27Z" -> "2026-12-30 05:10"
-                std::string stamp = update_state_.checked_at;
-                const size_t t = stamp.find('T');
-                if (t != std::string::npos) stamp[t] = ' ';
-                if (stamp.size() > 16) stamp.resize(16);
-                return stamp;
-            }
-            return Tr(language, kStrUpdateUpToDate);
-        }
         default: return {};
     }
 }

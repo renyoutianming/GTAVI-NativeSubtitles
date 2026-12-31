@@ -9,8 +9,8 @@
 
 $script:NsrEngineRoot = $PSScriptRoot
 $script:NsrDataDirName = 'GtaNativeSub'
-$script:NsrLibraryFiles = @('setup.ps1', 'engine.ps1', 'discover.ps1', 'ui.ps1', 'uninstall.ps1', 'uninstall-in-folder.bat', 'update.ps1', 'update-in-folder.bat')
-$script:NsrVersion = '0.5.2'
+$script:NsrLibraryFiles = @('setup.ps1', 'engine.ps1', 'discover.ps1', 'ui.ps1', 'manager.ps1', 'uninstall.ps1', 'uninstall-in-folder.bat', 'update.ps1', 'update-in-folder.bat')
+$script:NsrVersion = '0.5.3'
 
 # Folders that must never be treated as an installed copy: the release package
 # the setup runs from (or the repository checkout). The uninstaller shipped
@@ -56,7 +56,8 @@ function Get-NsrPackage([string]$ScriptRoot) {
     }
     $required = @(
         'config.ini', 'data\zh-Hans.nsr', 'profiles\game_scarlett_master_6AF783D4.ini', 'profiles\scarlett_signature.ini',
-        'runtime\python.exe', 'tools\native_subtitles_worker.py', 'tools\update_checker.py', 'gamesub\probe_speech.py',
+        'runtime\python.exe', 'tools\native_subtitles_worker.py', 'tools\update_checker.py',
+        'tools\install_language.py', 'tools\build_translation_map.py', 'tools\build_full_pack.py', 'gamesub\probe_speech.py',
         'worker_assets\gtasub_subs.pack.sqlite', 'worker_assets\catalog.vsc', 'worker_assets\probe_map.sqlite',
         'worker_assets\radio_stations.json', 'worker_assets\worker_bundle.txt', 'NOTICE.txt', 'LICENSE',
         'LICENSE-TRANSLATIONS.md'
@@ -74,6 +75,8 @@ function Get-NsrPackage([string]$ScriptRoot) {
         if (-not (Test-NsrLeaf $candidate)) { $missing += ('installer\' + $name) }
     }
     if (-not (Test-NsrLeaf (Join-Path $libraryDir 'en.json'))) { $missing += 'installer\i18n\en.json' }
+    if (-not (Test-NsrLeaf (Join-Path $ScriptRoot 'languages.json'))) { $missing += 'installer\languages.json' }
+    if (-not (Test-NsrLeaf (Join-Path $ScriptRoot 'manager-i18n\en.json'))) { $missing += 'installer\manager-i18n\en.json' }
     $version = $script:NsrVersion
     $notice = Join-Path $payload 'NOTICE.txt'
     if (Test-NsrLeaf $notice) {
@@ -114,15 +117,18 @@ function Get-NsrInstallCopies($Package) {
     foreach ($file in (Get-ChildItem -LiteralPath (Join-Path $payload 'profiles') -File)) { Add-Copy $file.FullName ($data + '/profiles/' + $file.Name) }
     Add-Tree (Join-Path $payload 'runtime') ($data + '/runtime')
     Add-Tree (Join-Path $payload 'gamesub') ($data + '/gamesub')
-    foreach ($tool in @('native_subtitles_worker.py', 'update_checker.py')) { Add-Copy (Join-Path $payload ('tools\' + $tool)) ($data + '/tools/' + $tool) }
+    foreach ($tool in @('native_subtitles_worker.py', 'update_checker.py', 'install_language.py', 'build_translation_map.py', 'build_full_pack.py')) { Add-Copy (Join-Path $payload ('tools\' + $tool)) ($data + '/tools/' + $tool) }
     Add-Tree (Join-Path $payload 'worker_assets') ($data + '/worker_assets')
     # Self-contained uninstaller / updater and setup library inside the data folder.
-    foreach ($name in @('setup.ps1', 'engine.ps1', 'discover.ps1', 'ui.ps1', 'update.ps1')) { Add-Copy (Join-Path $Package.ScriptRoot $name) ($data + '/installer/' + $name) }
+    foreach ($name in @('setup.ps1', 'engine.ps1', 'discover.ps1', 'ui.ps1', 'update.ps1', 'manager.ps1')) { Add-Copy (Join-Path $Package.ScriptRoot $name) ($data + '/installer/' + $name) }
+    Add-Copy (Join-Path $Package.ScriptRoot 'languages.json') ($data + '/installer/languages.json')
+    Add-Tree (Join-Path $Package.ScriptRoot 'manager-i18n') ($data + '/installer/manager-i18n')
     foreach ($name in @('uninstall.ps1', 'uninstall-in-folder.bat', 'update-in-folder.bat')) {
         $targetName = $name -replace '-in-folder', ''
         Add-Copy (Join-Path $Package.Root ('installer\' + $name)) ($data + '/' + $targetName)
     }
     Add-Tree (Join-Path $Package.ScriptRoot 'i18n') ($data + '/installer/i18n')
+    Add-Copy (Join-Path $Package.Root 'installer\Manager.bat') ($data + '/manager.bat')
     Add-Copy $Package.Probe 'GtaSub.asi'
     Add-Copy $Package.Asi 'GtaNativeSub.asi'
     return $copies.ToArray()

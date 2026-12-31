@@ -38,17 +38,50 @@ def git_commit(path: Path) -> str:
         return ""
 
 
+def sqlite_files(folder: Path) -> list[Path]:
+    files = sorted(folder.glob("subtitles.*.sqlite"))
+    if not files:
+        files = sorted(folder.glob("*.sqlite"))
+    return files
+
+
+def locale_folder(path: Path, locale: str) -> Path | None:
+    """Finds the v1.5.0 nested locale directory (case-insensitive)."""
+    if locale and "/" not in locale and "\\" not in locale and locale not in (".", ".."):
+        candidate = path / locale
+        if candidate.is_dir():
+            return candidate
+    try:
+        folders = sorted(item for item in path.iterdir() if item.is_dir())
+    except OSError:
+        return None
+    for folder in folders:
+        if folder.name.casefold() == locale.casefold():
+            return folder
+    return None
+
+
 def discover(path: Path, locale: str) -> list[Path]:
     if path.is_file():
         return [path]
     if not path.is_dir():
         fail(f"input does not exist: {path}")
-    files = sorted(path.glob("subtitles.*.sqlite"))
-    if not files:
-        files = sorted(path.glob("*.sqlite"))
-    if not files:
-        fail(f"no subtitle SQLite files found in {path}")
-    return files
+    # v1.5.0 release layout: <input>/<locale>/{radio,music,npc,police_unified}.sqlite
+    nested = locale_folder(path, locale)
+    if nested is not None:
+        files = sqlite_files(nested)
+        if files:
+            return files
+    # Legacy flat layout: <input>/subtitles.<resource>.<locale>.sqlite
+    files = sqlite_files(path)
+    if files:
+        return files
+    # Last resort: look one level down (for example an extra wrapper folder).
+    for folder in sorted(item for item in path.iterdir() if item.is_dir()):
+        files = sqlite_files(folder)
+        if files:
+            return files
+    fail(f"no subtitle SQLite files found in {path}")
 
 
 def clean_text(value: object, field: str, allow_empty: bool = False) -> str:

@@ -1,7 +1,61 @@
-GtaNativeSub 0.5.2
+GtaNativeSub 0.5.3
 Modified integration created 2026-12-28.
 
 Code license: GNU GPL v3.0-only; see LICENSE.
+
+Changes in 0.5.3
+- VISE installation removed: the installer/manager never treats VISE plugins\
+  as an installation target. Supported targets are mods\ (ViceHook 3.x /
+  OpenSix / 6Mods / LARP), ScriptHook VI's mods\GtaNativeSub\ and proxy ASI
+  loaders. A machine that only has the old VISE plugins\ copy is reported as
+  having no supported loader instead of receiving files that are never loaded.
+- 6Mods / OpenSix installations: those managers copy data files but skip all
+  .py sources, so the release also ships worker_assets\worker_bundle.txt, a
+  Python zipapp containing native_subtitles_worker.py and gamesub\. The bridge
+  uses tools\native_subtitles_worker.py + gamesub\ when present and otherwise
+  runs the bundle with the bundled python.exe (logged as
+  "caption bridge: worker layout=bundle").
+- Subtitle Manager: Manager.bat / 管理.bat opens a WinForms manager (12
+  interface languages) that installs, updates, repairs and uninstalls the mod
+  and installs, updates, imports and activates subtitle languages.
+- Multilingual subtitle packs: five published LocalizationPlus v1.5.0 packs
+  are supported (zh-Hans, zh-Hant, ru, ko, pt-BR). Record counts, completion
+  and per-category gaps are stored in installer\languages.json and documented
+  in docs\LANGUAGES.md. The default package bundles zh-Hans; other languages
+  are downloaded (SHA-256 verified) or imported from a local pack.<locale>.zip
+  and built with tools\install_language.py. Each language has its own
+  data\<locale>.nsr and audio caption pack; tools\build_translation_map.py and
+  tools\build_full_pack.py build them from the upstream SQLite packs.
+- In-game panel reduced to four tabs (General, Categories, Placement, Panel):
+  the Updates tab and its confirmation pages are removed. Updates are performed
+  by the Subtitle Manager (Mod tab) or by the standalone Update.bat; the game
+  panel keeps only subtitle and caption-style settings. The config.ini
+  [update] proxy value is used by the manager's update and language-pack
+  downloads and by online installs.
+- Audio caption source labels: every audio caption now carries a localized
+  source label in the native "Speaker: text" format - radio host lines use the
+  station name, lyrics use the localized word for "Lyrics", pedestrian chatter
+  uses "Passerby", and police radio uses the localized dispatch role (officer /
+  dispatcher / air dispatch / police fallback). Each category has its own
+  label_<category> switch (default on) in its style page. Labels follow the
+  active subtitle locale (config.ini locale), so they switch language with the
+  translation map; station names stay as they are in the game.
+- Default panel layout: radio at the top; lyrics, NPC dialogue, police radio,
+  military radio and police report at the bottom (above the native dialogue
+  line). All six categories are shown, source labels are on, caption_render is
+  overlay, the panel hotkey is F8, the interface language follows the subtitle
+  language, scale is 100%, and speaker / text / outline colours are
+  #D9A6FF / #FFFFFF / #000000.
+- Updates and repairs keep other installed subtitle languages: the verified
+  backup is used to restore data\<locale>.nsr (except zh-Hans), all files under
+  worker_assets\packs\ and worker_assets\cache\, and the active audio pack of
+  the current language; packs\gtasub_subs.zh-Hans.pack.sqlite is refreshed from
+  the new package. This applies to manager/installer Update and Repair, to the
+  standalone updater and to the legacy in-game updater apply path.
+- The 0.5.3 zh-Hans map was rebuilt from LocalizationPlus v1.5.0
+  (1,266,671 NSR records). The default audio caption pack was rebuilt too
+  (1,266,723 cues; its decompressed cue data matches 0.5.2, and its meta
+  table now records locale=zh-Hans and cues_total=1266723).
 
 Settings UI and installer
 - In-game settings panel: F8 by default (rebindable, see below), or the
@@ -17,9 +71,10 @@ Settings UI and installer
   with the game's dialogue subtitle line. Settings follow the translation
   library categories: radio & podcasts, music & lyrics, NPC dialogue, police
   radio, Mile Zero (base & military radio) and police report supplement.
-  Every category has its own show/hide switch (show_<category>), placement
-  preset (pos_<category>: bottom = native subtitle position, top, left or
-  right), font scale (scale_<category>) and speaker / text / outline colours
+  Every category has its own show/hide switch (show_<category>), source-label
+  switch (label_<category>, default on), placement preset (pos_<category>:
+  bottom = native subtitle position, top, left or right), font scale
+  (scale_<category>) and speaker / text / outline colours
   (speaker_color_<category>, text_color_<category>, outline_color_<category>).
   The four placement ranges are adjustable in percent of the game window
   (top_y, bottom_y, side_y, side_width, side_inset): left/right placements
@@ -27,13 +82,14 @@ Settings UI and installer
   (default 26%) so they do not cover the centre of the game view; categories
   at different positions show concurrently while categories sharing a
   position queue in that lane. All of it is editable live from the F8 panel
-  (category rows open a detail page with show switch, position, size and the
-  three colours) and persisted to config.ini. Legacy global caption_scale /
-  speaker_color / text_color / outline_color keys are read as fallbacks and
-  migrated to per-category keys on the next save. caption_render=native
-  switches the audio captions back to the game's own subtitle queue (no
-  subtitle manager is needed in the default overlay mode; show_* still
-  filters categories, per-category positions are ignored).
+  (category rows open a detail page with show switch, source-label switch,
+  position, size and the three colours) and persisted to config.ini. Legacy
+  global caption_scale / speaker_color / text_color / outline_color keys are
+  read as fallbacks and migrated to per-category keys on the next save.
+  caption_render=native switches the audio captions back to the game's own
+  subtitle queue (no subtitle manager is needed in the default overlay mode;
+  show_* still filters categories, per-category positions are ignored, and
+  label_<category>=0 omits the source prefix in both render modes).
 - The settings panel is localised and adapts to the subtitle library
   language: menu_language=auto follows the config.ini locale (zh-Hans,
   zh-Hant, en, ja, ko, ru, es, pt, fr, de, it, pl; unknown locales fall back
@@ -43,12 +99,13 @@ Settings UI and installer
   library's embedded locale), switches the active map live without a restart,
   persists locale / database to config.ini and keeps the previous map alive
   briefly so captions already handed to the game stay valid. The panel is
-  split into five short pages switched with Tab / Shift+Tab (General,
-  Categories, Placement, Panel, Updates): every page fits on screen without shrinking.
+  split into four short pages switched with Tab / Shift+Tab (General,
+  Categories, Placement, Panel): every page fits on screen without shrinking.
   The Categories page lists each category with its show switch plus an
   at-a-glance "placement · font size" summary; Enter opens that category's
-  style page with show switch, position, font size and speaker / text / outline
-  colours (Esc or the Back row returns).
+  style page with show switch, source-label switch, position, font size and
+  speaker / text / outline colours (Esc or the Back row returns). The former
+  Updates page and its confirmation pages are not part of the panel in 0.5.3.
 - The panel hotkey defaults to F8 and can be changed by the user: on the
   "菜单快捷键" row press Enter, then the next bindable key (Esc cancels;
   mouse buttons, pure Shift/Ctrl/Alt/Win, arrows, Enter, Esc, Backspace and
@@ -74,29 +131,24 @@ Settings UI and installer
   style page to the category list and closes the panel from any top-level
   page; the Close row and the hotkey also close it and hand a pause-menu
   session back to the pause menu entry.
-- Update checks and opt-in updates in 0.4.9: the Updates tab checks both
-  renyoutianming/GTAVI-NativeSubtitles/releases/latest (mod version vs the
-  GtaNativeSub NOTICE.txt version) and liusihang/
-  GTAVI-LocalizationPlus-Translations/releases/latest (translation release vs
-  the source_commit / subtitle_revision embedded in data\*.nsr). Nothing is
-  downloaded or overwritten automatically: "Check for updates" queries the
-  public GitHub Releases API, and each available update opens an explicit
-  Yes / No confirmation page before downloading. Downloads use the bundled
-  Python runtime and are verified against the release asset SHA256 digest.
-  GtaNativeSub.asi and data\*.nsr are never overwritten while the game is
-  running: the asset is staged under updates\downloads with pending.json,
-  apply_update.bat and a detached waiter that installs it after the game
-  process exits (old files are backed up under updates\backup, and the
-  player's config.ini is kept verbatim). Translation updates rebuild
-  data\<locale>.nsr with tools\build_translation_map.py from the upstream
-  pack.<locale>.zip (CC BY-SA 4.0, LocalizationPlus translation contributors);
-  for zh-Hans the audio caption pack is rebuilt too. Network failures are
-  shown in the panel status row and leave the installed files untouched.
-- Proxy for update checks (0.5.2): when GitHub cannot be reached directly,
-  set proxy=http://127.0.0.1:7890 (or your proxy address) in the [update]
-  section of config.ini. The in-game Updates tab forwards it to every GitHub
-  request; when it is empty the Windows system proxy and the HTTPS_PROXY /
-  HTTP_PROXY environment variables apply. Nothing else in the game uses it.
+- In-panel update page (0.4.9-0.5.2, removed in 0.5.3): earlier versions
+  offered an Updates tab that checked both release streams and staged
+  downloads after an explicit Yes/No confirmation, using the bundled Python
+  runtime and a detached post-exit installer. 0.5.3 removes that tab and its
+  confirmation pages from the in-game panel; updates are installed only by
+  the Subtitle Manager or the standalone Update.bat, which preserve config.ini
+  and installed subtitle languages. The legacy tools\update_checker.py apply
+  path remains for compatibility with pending updates left by older versions
+  (it rebuilds translation maps from the nested <locale>/*.sqlite pack layout,
+  rebuilds the audio pack of the active locale and keeps the current language
+  active when a mod update is applied).
+- Proxy for updates (0.5.2): when GitHub cannot be reached directly, set
+  proxy=http://127.0.0.1:7890 (or your proxy address) in the [update] section
+  of config.ini. The Subtitle Manager forwards it to its update checks and
+  language-pack downloads; the standalone Update.bat takes -Proxy and
+  otherwise uses the Windows system proxy and the HTTPS_PROXY / HTTP_PROXY
+  environment variables. The in-game panel no longer performs network update
+  requests.
 - The standalone updater (0.5.2): Update.bat (and the file named with the
   Chinese word for "update") in the package folder, GtaNativeSub\update.bat
   inside an installed mod folder, or the small GtaNativeSub-Updater-<version>.zip
@@ -105,17 +157,25 @@ Settings UI and installer
   against the digest GitHub publishes and starts the setup wizard of the new
   package. Run "Update.bat -Proxy http://127.0.0.1:7890" when GitHub is
   blocked; -Check, -DownloadOnly, -Apply and -All are documented in
-  docs\MANUAL.zh-Hans.md.
-- Audio captions are prefixed with the speaker like native dialogue lines
+  docs\MANUAL.zh-Hans.md. Updates preserve other installed subtitle languages,
+  their audio packs and the current language (see the 0.5.3 changes above).
+- Audio captions are prefixed with their source like native dialogue lines
   ("Speaker: text"): radio host lines use the current station name from
-  radio_stations.json (fallback "电台"), police-radio lines use the dispatch
-  role (调度员 dispatcher / 空中调度 air dispatch / 警员 officer, fallback
-  警察). Song lyrics and pedestrian chatter have no speaker prefix.
-- Setup wizard (installer\setup.ps1, started by Install.bat or the file named
-  with the Chinese word for "install"): a 12-language console wizard that
-  looks for the game folder, the loader folders (VISE plugins, ViceHook /
-  LARP / AudacityHook mods, ScriptHook VI mods\GtaNativeSub, proxy DLL) and
-  existing installs, shows what it found and writes only after confirmation.
+  radio_stations.json (localized fallback "电台"/"Radio"/...), lyrics use the
+  localized word for "Lyrics", pedestrian chatter the localized word for
+  "Passerby", and police-radio lines use the localized dispatch role
+  (dispatcher / air dispatch / officer, police fallback). Labels are localized
+  to the active subtitle locale in 12 languages and can be switched off per
+  category with label_<category>=0; the default is on for every category.
+- Subtitle Manager (installer\manager.ps1, started by Manager.bat / the file
+  named with the Chinese word for "manage") and the setup wizard
+  (installer\setup.ps1, started by Install.bat or the file named with the
+  Chinese word for "install"): the manager is a 12-language WinForms GUI; the
+  wizard is a 12-language console flow. Both look for the game folder, the
+  loader folders (mods\ for ViceHook / OpenSix / 6Mods / LARP, ScriptHook VI
+  mods\GtaNativeSub, proxy DLL) and existing installs, show what they found
+  and write only after confirmation. VISE plugins\ is no longer an install
+  target.
   It checks the package, the game build (PE timestamp or subtitle_add
   signature), free space, write access and that the game is closed, verifies
   every copied file with SHA-256 and records them in GtaNativeSub\install.json
@@ -177,9 +237,21 @@ Architecture and attribution
 - Translation data originates from:
   https://github.com/liusihang/Veyra-LocalizationPlus
   https://github.com/liusihang/GTAVI-LocalizationPlus-Translations
-  Translation source commit: f202392936c87b61f980f1346de8f85219060a0e
-  Pack revision used by this build: 2026.12.27-f2023929
+  Translation release used by this build: v1.5.0 (2026-12-29)
+  Translation source commit: 6388ba88d137e9e74c540c3f509a315f77d9c8ef
+  Published language packs: zh-Hans, zh-Hant, ru, ko, pt-BR
+  - zh-Hans / zh-Hant: 1,266,723 / 1,266,723 cues (100%)
+  - ru: 1,266,162 / 1,266,723 cues (99.96%; 503 NPC and 58 police cues missing)
+  - ko: 1,230,510 / 1,266,723 cues (97.14%; music/lyrics not included)
+  - pt-BR: 1,230,470 / 1,266,723 cues (97.14%; music/lyrics not included;
+    2 NPC and 38 radio cues missing)
+  Open upstream locales without a published pack: es, es-419, ja, fr, de, ar,
+  fa. See docs\LANGUAGES.md and installer\languages.json.
   Approved Simplified Chinese records in the generated NSR map: 1,266,671.
+  (The NSR stores only cues with non-empty source and translation; the 52
+  music cues that have no source text upstream but do have a translation are
+  counted in the upstream index and kept in the audio caption pack, but are
+  skipped by the NSR builder.)
 
 Community translators' original contributions are CC BY-SA 4.0 to the extent
 contributors hold those rights. Attribution: LocalizationPlus translation

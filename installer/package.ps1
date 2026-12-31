@@ -40,6 +40,9 @@ Copy-Item -LiteralPath "$repo/data/zh-Hans.nsr" -Destination "$package/GtaNative
 Copy-Item -Path "$repo/profiles/*.ini*" -Destination "$package/GtaNativeSub/profiles/"
 Copy-Item -Path "$repo/installer/*.ps1" -Destination "$package/installer/"
 Copy-Item -Path "$repo/installer/*.bat" -Destination "$package/installer/"
+Copy-Item -LiteralPath "$repo/installer/languages.json" -Destination "$package/installer/languages.json"
+New-Item -ItemType Directory -Force -Path "$package/installer/manager-i18n" | Out-Null
+Copy-Item -Path "$repo/installer/manager-i18n/*.json" -Destination "$package/installer/manager-i18n/"
 # Translations for the setup wizard (one JSON per language, UTF-8).
 New-Item -ItemType Directory -Force -Path "$package/installer/i18n" | Out-Null
 Copy-Item -Path "$repo/installer/i18n/*.json" -Destination "$package/installer/i18n/"
@@ -47,15 +50,25 @@ Copy-Item -Path "$repo/installer/i18n/*.json" -Destination "$package/installer/i
 $zhInstall = [string][char]0x5B89 + [char]0x88C5
 $zhRemove = [string][char]0x5378 + [char]0x8F7D
 $zhUpdate = [string][char]0x66F4 + [char]0x65B0
+$zhManager = [string][char]0x7BA1 + [char]0x7406
 foreach ($name in @('Install.bat', 'Uninstall.bat', 'Update.bat', "$zhInstall.bat", "$zhRemove.bat", "$zhUpdate.bat")) {
     $text = Get-Content -LiteralPath "$repo/installer/$name" -Raw
     $text = $text.Replace('%~dp0setup.ps1', '%~dp0installer\setup.ps1').Replace('%~dp0update.ps1', '%~dp0installer\update.ps1')
+    [IO.File]::WriteAllText((Join-Path $package $name), $text.Replace("`r`n", "`n").Replace("`n", "`r`n"), [Text.ASCIIEncoding]::new())
+}
+# The subtitle manager entry points already prefer installer\manager.ps1 when
+# they are started from the package root, so they are copied verbatim.
+foreach ($name in @('Manager.bat', "$zhManager.bat")) {
+    $text = Get-Content -LiteralPath "$repo/installer/$name" -Raw
     [IO.File]::WriteAllText((Join-Path $package $name), $text.Replace("`r`n", "`n").Replace("`n", "`r`n"), [Text.ASCIIEncoding]::new())
 }
 # Audio caption bridge: portable Python runtime, worker + probe modules and the packed cue data.
 Copy-Item -Path "$repo/runtime/*" -Destination "$package/GtaNativeSub/runtime/" -Recurse
 Copy-Item -LiteralPath "$repo/tools/native_subtitles_worker.py" -Destination "$package/GtaNativeSub/tools/native_subtitles_worker.py"
 Copy-Item -LiteralPath "$repo/tools/update_checker.py" -Destination "$package/GtaNativeSub/tools/update_checker.py"
+Copy-Item -LiteralPath "$repo/tools/install_language.py" -Destination "$package/GtaNativeSub/tools/install_language.py"
+Copy-Item -LiteralPath "$repo/tools/build_translation_map.py" -Destination "$package/GtaNativeSub/tools/build_translation_map.py"
+Copy-Item -LiteralPath "$repo/tools/build_full_pack.py" -Destination "$package/GtaNativeSub/tools/build_full_pack.py"
 Copy-Item -Path "$repo/gamesub/*.py" -Destination "$package/GtaNativeSub/gamesub/"
 foreach ($name in $bridgeAssets) {
     Copy-Item -LiteralPath "$repo/worker_assets/$name" -Destination "$package/GtaNativeSub/worker_assets/$name"
@@ -91,7 +104,15 @@ foreach ($relative in @('GtaNativeSub.asi', 'GtaSub.asi', 'GtaNativeSub/config.i
                         'GtaNativeSub/profiles/game_scarlett_master_6AF783D4.ini',
                         'GtaNativeSub/profiles/scarlett_signature.ini',
                         'GtaNativeSub/runtime/python.exe',
+                        'Manager.bat',
+                        "$zhManager.bat",
+                        'installer/manager.ps1',
+                        'installer/languages.json',
+                        'installer/manager-i18n/en.json',
                         'GtaNativeSub/tools/native_subtitles_worker.py',
+                        'GtaNativeSub/tools/install_language.py',
+                        'GtaNativeSub/tools/build_translation_map.py',
+                        'GtaNativeSub/tools/build_full_pack.py',
                         'GtaNativeSub/gamesub/probe_speech.py',
                         'GtaNativeSub/worker_assets/worker_bundle.txt',
                         'GtaNativeSub/worker_assets/gtasub_subs.pack.sqlite')) {

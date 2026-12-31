@@ -44,9 +44,13 @@ enum CaptionPosition : int {
 };
 
 constexpr bool kDefaultCategoryShow[kCaptionCategoryCount] = {true, true, true, true, true, true};
+// Prefix each audio caption with its localised source/speaker label
+// ("Speaker: text"), e.g. "歌词: ..." / "Lyrics: ...". Toggle per category in
+// the category style page (config.ini label_<category>).
+constexpr bool kDefaultCategoryLabel[kCaptionCategoryCount] = {true, true, true, true, true, true};
 constexpr int kDefaultCategoryPosition[kCaptionCategoryCount] = {
     kCaptionTop,        // radio
-    kCaptionTop,        // music
+    kCaptionBottom,     // music (lyrics sit above the game's dialogue line)
     kCaptionBottom,     // npc
     kCaptionBottom,     // police
     kCaptionBottom,     // military
@@ -145,12 +149,14 @@ struct Settings {
     int side_y = kDefaultSideY;
     int side_width = kDefaultSideWidth;
     int side_inset = kDefaultSideInset;
-    // Per-category show / position / font scale / speaker / text / outline
-    // colours (live adjustable from each category's detail page).
+    // Per-category show / source label / position / font scale / speaker /
+    // text / outline colours (live adjustable from each category's detail page).
     std::array<bool, kCaptionCategoryCount> category_show = {
         true, true, true, true, true, true};
+    std::array<bool, kCaptionCategoryCount> category_label = {
+        true, true, true, true, true, true};
     std::array<int, kCaptionCategoryCount> category_pos = {
-        kCaptionTop, kCaptionTop, kCaptionBottom, kCaptionBottom, kCaptionBottom, kCaptionBottom};
+        kCaptionTop, kCaptionBottom, kCaptionBottom, kCaptionBottom, kCaptionBottom, kCaptionBottom};
     std::array<int, kCaptionCategoryCount> category_scale = {
         kDefaultCaptionScale, kDefaultCaptionScale, kDefaultCaptionScale,
         kDefaultCaptionScale, kDefaultCaptionScale, kDefaultCaptionScale};
@@ -189,6 +195,7 @@ struct Live {
     std::atomic<int> side_width{kDefaultSideWidth};
     std::atomic<int> side_inset{kDefaultSideInset};
     std::array<std::atomic<bool>, kCaptionCategoryCount> category_show;
+    std::array<std::atomic<bool>, kCaptionCategoryCount> category_label;
     std::array<std::atomic<int>, kCaptionCategoryCount> category_pos;
     std::array<std::atomic<int>, kCaptionCategoryCount> category_scale;
     std::array<std::atomic<uint32_t>, kCaptionCategoryCount> category_speaker;
@@ -202,6 +209,7 @@ struct Live {
     Live() {
         for (int i = 0; i < kCaptionCategoryCount; ++i) {
             category_show[i].store(kDefaultCategoryShow[i], std::memory_order_relaxed);
+            category_label[i].store(kDefaultCategoryLabel[i], std::memory_order_relaxed);
             category_pos[i].store(kDefaultCategoryPosition[i], std::memory_order_relaxed);
             category_scale[i].store(kDefaultCategoryScale[i], std::memory_order_relaxed);
             category_speaker[i].store(kDefaultCategorySpeakerColor[i], std::memory_order_relaxed);

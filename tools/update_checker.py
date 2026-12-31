@@ -51,7 +51,7 @@ MOD_REPO = "renyoutianming/GTAVI-NativeSubtitles"
 TRANSLATION_REPO = "liusihang/GTAVI-LocalizationPlus-Translations"
 DEFAULT_API_BASE = "https://api.github.com"
 # Must match src/version.h and NOTICE.txt (tests/test_update_checker.py checks).
-UPDATER_VERSION = "0.5.2"
+UPDATER_VERSION = "0.5.3"
 USER_AGENT = f"GtaNativeSub-Updater/{UPDATER_VERSION}"
 # Shown in the in-game panel's 48-character status line when GitHub cannot be
 # reached; the full reason goes to result["error_detail"] and updates/checker.log.
@@ -62,6 +62,9 @@ ALLOWED_HOSTS = frozenset({
     "objects.githubusercontent.com",
     "release-assets.githubusercontent.com",
 })
+SECTION_RE = re.compile(r"^\s*\[([^\]]+)\]\s*$")
+KEY_RE = re.compile(r"^\s*([^;#\s][^=]*?)\s*=(.*)$")
+SAFE_LOCALE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$")
 HEADER = struct.Struct("<8sIIIIQ")
 MAGIC = b"NSRMAP1\0"
 CHUNK = 1024 * 256
@@ -461,6 +464,102 @@ def replace_with_backup(source: Path, destination: Path, backup_dir: Path) -> No
     os.replace(source, destination)
 
 
+def config_locale(root: Path) -> str:
+    """Reads [settings] locale= from config.ini (missing or invalid -> zh-Hans)."""
+    try:
+        text = (root / "config.ini").read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return "zh-Hans"
+    section = ""
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith((";", "#")):
+            continue
+        header = SECTION_RE.match(line)
+        if header:
+            section = header.group(1).strip().lower()
+            continue
+        if section != "settings":
+            continue
+        match = KEY_RE.match(line)
+        if match and match.group(1).strip().lower() == "locale":
+            value = match.group(2).strip()
+            return value if SAFE_LOCALE.match(value) else "zh-Hans"
+    return "zh-Hans"
+
+
+def translation_pack_dir(staging: Path, locale: str) -> Path:
+    """Locates the SQLite pack directory: v1.5.0 nested first, then legacy flat."""
+    if SAFE_LOCALE.match(locale):
+        candidate = staging / locale
+        if candidate.is_dir() and any(candidate.glob("*.sqlite")):
+            return candidate
+    if staging.is_dir():
+        for child in sorted(item for item in staging.iterdir() if item.is_dir()):
+            if child.name.casefold() == locale.casefold() and any(child.glob("*.sqlite")):
+                return child
+    return staging
+
+
+def base_audio_pack(root: Path) -> Path | None:
+    """Returns the pack that supplies language-independent base tables."""
+    worker_assets = root / "worker_assets"
+    active = worker_assets / "gtasub_subs.pack.sqlite"
+    if active.is_file():
+        return active
+    packs = worker_assets / "packs"
+    if packs.is_dir():
+        candidates = sorted(packs.glob("gtasub_subs.*.pack.sqlite"))
+        if candidates:
+            return candidates[0]
+    return None
+
+
+def rebuild_audio_pack(root: Path, locale: str, pack_dir: Path, staging: Path,
+                       runner: list[str], build_pack: Path, backup_dir: Path, log) -> None:
+    """Rebuilds the audio pack for `locale`; a failure never changes the active pack."""
+    if not build_pack.is_file():
+        log("build_full_pack.py missing; audio pack left unchanged")
+        return
+    base = base_audio_pack(root)
+    if base is None:
+        log("audio base pack missing; audio pack rebuild skipped")
+        return
+    worker_assets = root / "worker_assets"
+    packs = worker_assets / "packs"
+    stored = packs / f"gtasub_subs.{locale}.pack.sqlite"
+    active = worker_assets / "gtasub_subs.pack.sqlite"
+    pack_temp = staging / f"update-gtasub_subs.{locale}.pack.sqlite"
+    command = runner + [str(build_pack), "--base", str(base), "--pack-dir", str(pack_dir),
+                        "--output", str(pack_temp), "--locale", locale]
+    try:
+        completed = subprocess.run(command, capture_output=True, text=True, timeout=1800)
+    except (OSError, subprocess.SubprocessError) as exc:
+        log(f"build_full_pack.py failed for {locale}; audio pack left unchanged: {exc}")
+        return
+    if completed.returncode != 0 or not pack_temp.is_file():
+        detail = (completed.stderr or completed.stdout or "").strip()[-400:]
+        log(f"build_full_pack.py failed for {locale}; audio pack left unchanged: {detail}")
+        return
+    output = (completed.stdout or "").strip()
+    if output:
+        log(output[-400:])
+    current_locale = config_locale(root)
+    try:
+        packs.mkdir(parents=True, exist_ok=True)
+        replace_with_backup(pack_temp, stored, backup_dir)
+        log(f"installed worker_assets/packs/gtasub_subs.{locale}.pack.sqlite")
+        if current_locale.casefold() == locale.casefold():
+            active_temp = staging / "update-gtasub_subs.pack.sqlite"
+            shutil.copyfile(stored, active_temp)
+            replace_with_backup(active_temp, active, backup_dir)
+            log("installed worker_assets/gtasub_subs.pack.sqlite (active)")
+        else:
+            log(f"active audio pack left unchanged (config locale is {current_locale})")
+    except OSError as exc:
+        log(f"installing the {locale} audio pack failed; active pack left unchanged: {exc}")
+
+
 def apply_translation(root: Path, pending: dict, backup_dir: Path, log,
                       api_base: str = DEFAULT_API_BASE) -> None:
     locale = pending.get("locale") or "zh-Hans"
@@ -502,32 +601,23 @@ def apply_translation(root: Path, pending: dict, backup_dir: Path, log,
     python = root / "runtime" / "python.exe"
     runner = [str(python), "-X", "utf8"] if python.is_file() else [sys.executable, "-X", "utf8"]
     commit = str(pending.get("source_commit") or "")
+    pack_dir = translation_pack_dir(staging, locale)
     nsr_temp = staging / f"{locale}.nsr"
-    build_cmd = runner + [str(build_map), "--input", str(staging), "--output", str(nsr_temp),
+    build_cmd = runner + [str(build_map), "--input", str(pack_dir), "--output", str(nsr_temp),
                           "--locale", locale]
     if commit:
         build_cmd += ["--source-commit", commit]
     completed = subprocess.run(build_cmd, capture_output=True, text=True, timeout=1800)
     if completed.returncode != 0:
-        raise ValueError(f"build_translation_map.py failed: {completed.stderr[-500:]}")
-    log(completed.stdout.strip()[-500:])
+        detail = completed.stderr or completed.stdout or ""
+        raise ValueError(f"build_translation_map.py failed: {detail[-500:]}")
+    log((completed.stdout or "").strip()[-500:])
     if not nsr_temp.is_file() or nsr_temp.stat().st_size < 1024:
         raise ValueError("generated .nsr is missing or truncated")
+    nsr_size = nsr_temp.stat().st_size
     replace_with_backup(nsr_temp, root / "data" / f"{locale}.nsr", backup_dir)
-    log(f"installed data/{locale}.nsr ({nsr_temp.stat().st_size} bytes)")
-
-    if locale == "zh-Hans" and build_pack.is_file():
-        base_pack = root / "worker_assets" / "gtasub_subs.pack.sqlite"
-        if base_pack.is_file():
-            pack_temp = staging / "gtasub_subs.pack.sqlite"
-            pack_cmd = runner + [str(build_pack), "--base", str(base_pack),
-                                 "--pack-dir", str(staging), "--output", str(pack_temp)]
-            completed = subprocess.run(pack_cmd, capture_output=True, text=True, timeout=1800)
-            if completed.returncode == 0 and pack_temp.is_file():
-                replace_with_backup(pack_temp, base_pack, backup_dir)
-                log(f"installed worker_assets/gtasub_subs.pack.sqlite ({pack_temp.stat().st_size} bytes)")
-            else:
-                log(f"build_full_pack.py skipped/failed: {completed.stderr[-400:]}")
+    log(f"installed data/{locale}.nsr ({nsr_size} bytes)")
+    rebuild_audio_pack(root, locale, pack_dir, staging, runner, build_pack, backup_dir, log)
 
 
 def apply_mod(root: Path, pending: dict, backup_dir: Path, log) -> None:
@@ -546,18 +636,69 @@ def apply_mod(root: Path, pending: dict, backup_dir: Path, log) -> None:
         if not required.issubset(names):
             raise ValueError("release archive is missing required GtaNativeSub files")
         zf.extractall(staging)
-    # Keep the player's config.ini verbatim; replace the ASI and every packaged
-    # payload file (skipping source/ and installer/ copies for speed).
-    replace_with_backup(staging / "GtaNativeSub.asi", asi_dir / "GtaNativeSub.asi", backup_dir)
+    old_locale = config_locale(root)
+    worker_assets = root / "worker_assets"
+    active_pack = worker_assets / "gtasub_subs.pack.sqlite"
+    packs_dir = worker_assets / "packs"
+    zh_cache = packs_dir / "gtasub_subs.zh-Hans.pack.sqlite"
+    had_active = active_pack.is_file()
+    keep_active = had_active and old_locale.casefold() != "zh-hans"
     payload = staging / "GtaNativeSub"
+    packaged_pack = payload / "worker_assets" / "gtasub_subs.pack.sqlite"
+    package_has_pack = packaged_pack.is_file()
+    # Keep the player's config.ini verbatim; replace the ASI and every packaged
+    # payload file (skipping source/ and installer/ copies for speed). Language
+    # assets are handled after the payload so the active locale is never lost.
+    replace_with_backup(staging / "GtaNativeSub.asi", asi_dir / "GtaNativeSub.asi", backup_dir)
     for item in sorted(payload.rglob("*")):
         if not item.is_file():
             continue
         relative = item.relative_to(payload)
-        if str(relative).lower() == "config.ini":
+        normalized = str(relative).replace("\\", "/").lower()
+        if normalized == "config.ini":
             continue
+        if normalized.startswith("data/") and normalized.endswith(".nsr") and normalized != "data/zh-hans.nsr":
+            continue  # other languages' subtitle maps belong to the player
+        if normalized.startswith("worker_assets/packs/"):
+            continue  # cached language packs are managed below
+        if normalized == "worker_assets/gtasub_subs.pack.sqlite" and keep_active:
+            continue  # keep the active audio pack of the current language
         replace_with_backup(item, root / relative, backup_dir)
-    log("installed GtaNativeSub.asi and packaged payload; config.ini preserved")
+    if keep_active:
+        stored_old = packs_dir / f"gtasub_subs.{old_locale}.pack.sqlite"
+        had_stored_old = stored_old.is_file()
+        packs_dir.mkdir(parents=True, exist_ok=True)
+        staged = staging / f"update-gtasub_subs.{old_locale}.pack.sqlite"
+        shutil.copyfile(active_pack, staged)
+        replace_with_backup(staged, stored_old, backup_dir)
+        if had_stored_old:
+            # Keep the active pack and its per-locale cache identical even if
+            # the old cache was stale or different from the active pack.
+            log(f"refreshed packs/gtasub_subs.{old_locale}.pack.sqlite from the active audio pack")
+        else:
+            log(f"stored active audio pack as packs/gtasub_subs.{old_locale}.pack.sqlite")
+        if package_has_pack:
+            packs_dir.mkdir(parents=True, exist_ok=True)
+            staged = staging / "update-gtasub_subs.zh-Hans.pack.sqlite"
+            shutil.copyfile(packaged_pack, staged)
+            replace_with_backup(staged, zh_cache, backup_dir)
+            log("refreshed packs/gtasub_subs.zh-Hans.pack.sqlite from the new package")
+        log(f"kept active audio pack for locale {old_locale}; config.ini preserved")
+    else:
+        if package_has_pack and zh_cache.is_file():
+            staged = staging / "update-gtasub_subs.zh-Hans.pack.sqlite"
+            shutil.copyfile(active_pack, staged)
+            replace_with_backup(staged, zh_cache, backup_dir)
+            log("refreshed packs/gtasub_subs.zh-Hans.pack.sqlite from the new package")
+        if old_locale.casefold() == "zh-hans":
+            if package_has_pack:
+                log("installed GtaNativeSub.asi and packaged payload; config.ini preserved; active locale zh-Hans updated")
+            else:
+                log("installed GtaNativeSub.asi and packaged payload; config.ini preserved; active locale zh-Hans (no packaged audio pack)")
+        elif package_has_pack:
+            log(f"old {old_locale} active audio pack is missing; active audio pack switched to zh-Hans; config.ini preserved")
+        else:
+            log(f"old {old_locale} active audio pack is missing and the package has no audio pack; config.ini preserved")
 
 
 def apply_pending(root: Path, api_base: str = DEFAULT_API_BASE) -> dict:

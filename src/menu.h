@@ -17,7 +17,6 @@
 
 #include "config.h"
 #include "overlay.h"
-#include "update.h"
 #include "vise.h"
 
 namespace nsr {
@@ -28,10 +27,7 @@ enum MenuAction : unsigned {
     kMenuActionReload = 1u << 1u,     // reload the translation map
     kMenuActionReset = 1u << 2u,      // restore defaults (implies save)
     kMenuActionClosePage = 1u << 3u,  // leave the pause menu settings page
-    kMenuActionChangeLibrary = 1u << 4u,  // switch to the selected translation library
-    kMenuActionCheckUpdates = 1u << 5u,   // check mod + translation release streams
-    kMenuActionUpdateMod = 1u << 6u,      // download/stage a new mod release
-    kMenuActionUpdateTranslation = 1u << 7u  // download/stage a new translation pack
+    kMenuActionChangeLibrary = 1u << 4u  // switch to the selected translation library
 };
 
 class Menu {
@@ -60,10 +56,6 @@ public:
     // Owner side: subtitle library locale (BCP-47). The panel language follows
     // it when menu_language=auto.
     void SetLocale(const std::string& locale);
-    // Owner side: latest update check / staged download state shown on the
-    // Update tab.
-    void SetUpdateState(const update::Result& result);
-    std::string UpdateStateText() const;
     // Owner side: installed subtitle translation libraries and the active one.
     void SetLibraries(std::vector<TranslationLibrary> libraries, int selected);
     int SelectedLibraryIndex() const;
@@ -103,7 +95,6 @@ private:
     void DetailAdjust(int delta);
     void Activate();
     void EnterDetail(int category);
-    void EnterUpdateConfirm(int kind);
     void ExitDetail();
     void MarkChanged(unsigned action = kMenuActionSave);
 
@@ -125,7 +116,7 @@ private:
     std::atomic<bool> page_active_{false};
     std::atomic<bool> capturing_hotkey_{false};
     std::atomic<int> library_index_{0};
-    static constexpr int kTabCount = 5;
+    static constexpr int kTabCount = 4;
     std::atomic<int> tab_{0};
     std::atomic<int> tab_cursor_[kTabCount] = {};
     // Input state: the key currently held down (cleared on key-up so repeats
@@ -139,7 +130,6 @@ private:
     std::string status_bridge_;
     std::string locale_ = "zh-Hans";
     std::vector<TranslationLibrary> libraries_;
-    update::Result update_state_;
     // Deduplicates a key delivered both by the capture hook and the host
     // keyboard callback (same virtual key within a few milliseconds).
     std::atomic<uint64_t> routed_tick_{0};

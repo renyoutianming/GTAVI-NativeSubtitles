@@ -8,7 +8,7 @@
 #   Unattended use:
 #     powershell -ExecutionPolicy Bypass -File setup.ps1 -Yes
 #     powershell -ExecutionPolicy Bypass -File setup.ps1 -Action Uninstall -Yes
-#     powershell -ExecutionPolicy Bypass -File setup.ps1 -Action Update -Yes -RunnerPath "..." -LoaderDirectory plugins
+#     powershell -ExecutionPolicy Bypass -File setup.ps1 -Action Update -Yes -RunnerPath "..." -LoaderDirectory mods
 #
 # All messages come from i18n\<language>.json (see ui.ps1).
 [CmdletBinding()]
@@ -64,7 +64,6 @@ function Get-NsrOption([string]$Name) {
 
 function Get-NsrKindLabel([string]$Kind, [int]$Count) {
     switch ($Kind) {
-        'vise' { return (NsrT 'kind_vise') }
         'asi' { return (NsrT 'kind_asi') }
         'shvi' { return (NsrT 'kind_shvi') }
         'game' { return (NsrT 'kind_game') }
@@ -431,6 +430,12 @@ function Read-NsrTargetChoice($Runners, $Sites, $Game) {
         if ($choices.Count -eq 0) { throw (NsrT 'runner_none') }
         $choice = $choices[0]
     } else {
+        if ($choices.Count -eq 0) {
+            # Only an unsupported layout (for example VISE's plugins\ folder)
+            # was found: explain what is supported before offering a manual folder.
+            Write-Nsr ('  ' + (NsrT 'runner_none')) 'Warn'
+            Write-Nsr ('  ' + (NsrT 'runner_none_hint')) 'Dim'
+        }
         $labels = @($choices | ForEach-Object {
             $detail = $_.Loader + '   [' + (@($_.Evidence) -join ', ') + ']'
             if ($_.Site) { $detail += '  (' + (NsrT 'inst_found' (Format-NsrVersion $_.Site)) + ')' }
@@ -464,24 +469,43 @@ function Get-NsrSitePool($Sites) {
     $pool = @($Sites)
     $runnerPath = [string](Get-NsrOption 'RunnerPath')
     $loaderArg = [string](Get-NsrOption 'LoaderDirectory')
+    $hasLoaderArg = $script:NsrOptions.ContainsKey('LoaderDirectory') -and [bool]$loaderArg
+    $all = [bool](Get-NsrOption 'All')
+    $action = [string](Get-NsrOption 'Action')
     if ($runnerPath) {
         $root = [IO.Path]::GetFullPath($runnerPath).TrimEnd('\')
         $pool = @($pool | Where-Object {
             $_.LoaderPath -ieq $root -or $_.RunnerPath -ieq $root -or $_.LoaderPath.StartsWith($root + '\', [System.StringComparison]::OrdinalIgnoreCase)
         })
-        if ($script:NsrOptions.ContainsKey('LoaderDirectory') -and $loaderArg) {
+        if ($hasLoaderArg) {
             $loader = if ([IO.Path]::IsPathRooted($loaderArg)) { $loaderArg } else { Join-Path $root $loaderArg }
             $loader = [IO.Path]::GetFullPath($loader).TrimEnd('\')
             $pool = @($pool | Where-Object { $_.LoaderPath -ieq $loader })
-        } else {
-            # Without -LoaderDirectory the active loader is meant (VISE's
-            # plugins\ for a VISE runner, mods\ for ViceHook/OpenSix); fall back
-            # to the historical plugins\ default only when nothing is detected.
+        } elseif (-not $all) {
+            # Without -LoaderDirectory follow the active loader (mods\ for
+            # ViceHook/OpenSix/ScriptHook VI). VISE's plugins\ is no longer a
+            # default target; pure VISE layouts keep no site for update/auto.
             $preferred = Get-NsrPreferredLoaderPath $root ''
-            if (-not $preferred) { $preferred = Join-Path $root 'plugins' }
-            $match = @($pool | Where-Object { $_.LoaderPath -ieq $preferred })
-            if ($match.Count -gt 0) { $pool = $match }
+            if ($preferred) {
+                # The active loader is known: never fall back to a legacy
+                # plugins\ copy for update/auto. -All or an explicit
+                # -LoaderDirectory still handles legacy copies.
+                $pool = @($pool | Where-Object { $_.LoaderPath -ieq $preferred })
+            } elseif ($action -ne 'Uninstall') {
+                $pool = @()
+            }
+            # An uninstall without a supported loader keeps the legacy sites so
+            # an old plugins\ copy can still be removed; -All removes every copy.
         }
+    } elseif (-not $all -and -not $hasLoaderArg) {
+        # Machine-wide default: only keep installs in a runner's active loader
+        # folder. Legacy plugins\ copies stay available to uninstall / -All.
+        $kept = New-Object 'System.Collections.Generic.List[object]'
+        foreach ($site in $pool) {
+            $preferred = Get-NsrPreferredLoaderPath ([string]$site.RunnerPath) ''
+            if ($preferred -and ($site.LoaderPath -ieq $preferred)) { $kept.Add($site) }
+        }
+        if ($kept.Count -gt 0 -or $action -ne 'Uninstall') { $pool = $kept.ToArray() }
     }
     return @($pool)
 }
@@ -631,6 +655,118 @@ function Invoke-NsrInstallFlow($Package, $Games, $Runners, $Sites, [string]$Sear
 
 # ------------------------------------------------------------------ update
 
+# Reads [settings] locale= from an old config.ini (default zh-Hans).
+function Get-NsrConfigLocale([string]$Text) {
+    if (-not $Text) { return 'zh-Hans' }
+    $section = ''
+    foreach ($line in @($Text -split '\r?\n')) {
+        if ($line -match '^\s*\[([^\]]+)\]\s*$') { $section = $Matches[1].Trim().ToLowerInvariant(); continue }
+        if ($section -ne 'settings') { continue }
+        if ($line -match '^\s*locale\s*=\s*([^\s;#]+)') {
+            $locale = $Matches[1].Trim()
+            if ($locale -match '^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$') { return $locale }
+            return 'zh-Hans'
+        }
+    }
+    return 'zh-Hans'
+}
+
+# Copies every file below Source into Destination, keeping the folder layout.
+function Copy-NsrTreeFiles([string]$Source, [string]$Destination) {
+    if (-not (Test-NsrDir $Source)) { return }
+    if (-not (Test-NsrDir $Destination)) { New-Item -ItemType Directory -Force -Path $Destination | Out-Null }
+    $base = $Source.TrimEnd('\')
+    foreach ($file in @(Get-ChildItem -LiteralPath $Source -Recurse -File -Force -ErrorAction SilentlyContinue)) {
+        $relative = $file.FullName.Substring($base.Length).TrimStart('\')
+        $target = Join-Path $Destination $relative
+        $parent = Split-Path -Parent $target
+        if (-not (Test-NsrDir $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+        Copy-Item -LiteralPath $file.FullName -Destination $target -Force -ErrorAction Stop
+    }
+}
+
+# The verified backup lists source -> stored for every removed item. Returns
+# the backup copy of the old GtaNativeSub folder, or $null when nsr-backup.json
+# cannot point at it.
+function Get-NsrBackupDataDir([string]$BackupDir, [string]$DataDir) {
+    $record = Join-Path $BackupDir 'nsr-backup.json'
+    if (-not (Test-NsrLeaf $record)) { return $null }
+    try {
+        $info = Get-Content -LiteralPath $record -Raw -Encoding UTF8 | ConvertFrom-Json
+        foreach ($entry in @($info.items)) {
+            if (-not $entry -or -not $entry.stored) { continue }
+            $source = ([string]$entry.source).TrimEnd('\')
+            if ($source -and ($source -ieq $DataDir.TrimEnd('\'))) {
+                $candidate = Join-Path $BackupDir ([string]$entry.stored)
+                if (Test-NsrDir $candidate) { return $candidate }
+            }
+        }
+    } catch {}
+    $candidate = Get-ChildItem -LiteralPath $BackupDir -Directory -Recurse -Filter 'GtaNativeSub' -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($candidate) { return $candidate.FullName }
+    return $null
+}
+
+# Fallback only: copy the language assets into the backup before they are
+# removed, when nsr-backup.json cannot be resolved to the old data folder.
+function Copy-NsrLanguagePreserve([string]$DataDir, [string]$TargetDir) {
+    if (-not (Test-NsrDir $DataDir)) { return }
+    $oldData = Join-Path $DataDir 'data'
+    if (Test-NsrDir $oldData) {
+        foreach ($file in @(Get-ChildItem -LiteralPath $oldData -File -Filter '*.nsr' -ErrorAction SilentlyContinue | Where-Object { $_.Name -ine 'zh-Hans.nsr' })) {
+            $target = Join-Path $TargetDir ('data\' + $file.Name)
+            $parent = Split-Path -Parent $target
+            if (-not (Test-NsrDir $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+            Copy-Item -LiteralPath $file.FullName -Destination $target -Force -ErrorAction Stop
+        }
+    }
+    foreach ($name in @('packs', 'cache')) {
+        Copy-NsrTreeFiles (Join-Path $DataDir ('worker_assets\' + $name)) (Join-Path $TargetDir ('worker_assets\' + $name))
+    }
+    $active = Join-Path $DataDir 'worker_assets\gtasub_subs.pack.sqlite'
+    if (Test-NsrLeaf $active) {
+        $target = Join-Path $TargetDir 'worker_assets\gtasub_subs.pack.sqlite'
+        $parent = Split-Path -Parent $target
+        if (-not (Test-NsrDir $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+        Copy-Item -LiteralPath $active -Destination $target -Force -ErrorAction Stop
+    }
+}
+
+# Restores the player's language assets after the new package was installed:
+# non zh-Hans maps, cached packs, cache files and the active pack of the
+# current language. zh-Hans.nsr and the new active pack stay from the package;
+# the zh-Hans cache is refreshed from the new package.
+function Restore-NsrLanguageAssets([string]$PreserveDir, [string]$DataDir, [string]$OldLocale, [bool]$HadOldActive) {
+    if (-not (Test-NsrDir $PreserveDir)) { return }
+    $newActive = Join-Path $DataDir 'worker_assets\gtasub_subs.pack.sqlite'
+    $packs = Join-Path $DataDir 'worker_assets\packs'
+    $preservedData = Join-Path $PreserveDir 'data'
+    if (Test-NsrDir $preservedData) {
+        foreach ($file in @(Get-ChildItem -LiteralPath $preservedData -File -Filter '*.nsr' -ErrorAction SilentlyContinue | Where-Object { $_.Name -ine 'zh-Hans.nsr' })) {
+            $target = Join-Path $DataDir ('data\' + $file.Name)
+            $parent = Split-Path -Parent $target
+            if (-not (Test-NsrDir $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+            Copy-Item -LiteralPath $file.FullName -Destination $target -Force -ErrorAction Stop
+        }
+    }
+    Copy-NsrTreeFiles (Join-Path $PreserveDir 'worker_assets\packs') $packs
+    Copy-NsrTreeFiles (Join-Path $PreserveDir 'worker_assets\cache') (Join-Path $DataDir 'worker_assets\cache')
+    if (Test-NsrLeaf $newActive) {
+        if (-not (Test-NsrDir $packs)) { New-Item -ItemType Directory -Force -Path $packs | Out-Null }
+        Copy-Item -LiteralPath $newActive -Destination (Join-Path $packs 'gtasub_subs.zh-Hans.pack.sqlite') -Force -ErrorAction Stop
+    }
+    $oldActive = Join-Path $PreserveDir 'worker_assets\gtasub_subs.pack.sqlite'
+    if ($HadOldActive -and ($OldLocale -ine 'zh-Hans') -and (Test-NsrLeaf $oldActive)) {
+        $active = Join-Path $DataDir 'worker_assets\gtasub_subs.pack.sqlite'
+        $parent = Split-Path -Parent $active
+        if (-not (Test-NsrDir $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+        Copy-Item -LiteralPath $oldActive -Destination $active -Force -ErrorAction Stop
+        $stored = Join-Path $packs ('gtasub_subs.' + $OldLocale + '.pack.sqlite')
+        if (-not (Test-NsrDir $packs)) { New-Item -ItemType Directory -Force -Path $packs | Out-Null }
+        Copy-Item -LiteralPath $oldActive -Destination $stored -Force -ErrorAction Stop
+    }
+}
+
 function Invoke-NsrUpdateOne($Package, $Site, $Game, [string]$SearchRoot, [string]$Mode) {
     $loader = $Site.LoaderPath
     $target = New-NsrTargetForSite $Site
@@ -656,6 +792,9 @@ function Invoke-NsrUpdateOne($Package, $Site, $Game, [string]$SearchRoot, [strin
 
     $oldConfigPath = Join-Path $loader 'GtaNativeSub\config.ini'
     $oldText = Get-NsrConfigText $oldConfigPath
+    $oldLocale = Get-NsrConfigLocale $oldText
+    $oldDataDir = Split-Path -Parent $oldConfigPath
+    $hadOldActive = Test-NsrLeaf (Join-Path $oldDataDir 'worker_assets\gtasub_subs.pack.sqlite')
     $hadBom = $false
     if ($oldText) {
         try {
@@ -666,6 +805,13 @@ function Invoke-NsrUpdateOne($Package, $Site, $Game, [string]$SearchRoot, [strin
     Confirm-NsrPlan $false ''
     Write-Nsr (NsrT 'step_backup' $backup) 'Info'
     Invoke-NsrBackup $items $backup $Site.RunnerPath | Out-Null
+    # The language assets live inside the removed data folder; read them from
+    # the verified backup (or preserve them explicitly if it cannot be located).
+    $preserveDir = Get-NsrBackupDataDir $backup $oldDataDir
+    if (-not $preserveDir) {
+        $preserveDir = Join-Path $backup 'language-preserve'
+        Copy-NsrLanguagePreserve $oldDataDir $preserveDir
+    }
     $script:NsrChangeState = 'partial'
     Write-Nsr (NsrT 'step_remove') 'Info'
     foreach ($item in $items) { Send-NsrToRecycleBin $item }
@@ -685,6 +831,7 @@ function Invoke-NsrUpdateOne($Package, $Site, $Game, [string]$SearchRoot, [strin
         $encoding = New-Object System.Text.UTF8Encoding($hadBom)
         [IO.File]::WriteAllText($oldConfigPath, $merged, $encoding)
     }
+    Restore-NsrLanguageAssets $preserveDir $oldDataDir $oldLocale $hadOldActive
     Write-Nsr (NsrT 'step_verify') 'Info'
     Write-NsrManifest $loader $Package $result $target $script:NsrLang $Mode | Out-Null
     $info = [pscustomobject]@{

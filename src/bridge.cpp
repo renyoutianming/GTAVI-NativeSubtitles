@@ -312,15 +312,15 @@ std::string CleanSpeaker(const std::string& speaker) {
 }
 
 // Native dialogue subtitles read "Speaker: text" (e.g. "雪莉: 芝麻菜，安静！").
-// Audio captions follow the same format so the speaker is always marked.
-std::string ComposeSubtitleText(const CaptionRecord& record) {
-    const std::string speaker = CleanSpeaker(record.speaker);
-    if (speaker.empty()) return record.text;
-    return speaker + ": " + record.text;
+// Audio captions follow the same format; the player can turn the label off per
+// category (label_<category>), in which case only the text is shown.
+std::string ComposeSubtitleText(const std::string& speaker, const std::string& text) {
+    if (speaker.empty()) return text;
+    return speaker + ": " + text;
 }
 
 void DeliverCaption(const CaptionRecord& record, uint32_t duration) {
-    const std::string speaker = CleanSpeaker(record.speaker);
+    std::string speaker = CleanSpeaker(record.speaker);
     const int category = CaptionCategoryForKind(record.kind);
     if (g_bridge.live &&
         !g_bridge.live->category_show[category].load(std::memory_order_relaxed)) {
@@ -333,6 +333,12 @@ void DeliverCaption(const CaptionRecord& record, uint32_t duration) {
                  record.kind.empty() ? "?" : record.kind.c_str());
         return;
     }
+    // Source-label switch: when the player turned the speaker/source label off
+    // for this category, drop the effective speaker so neither the overlay nor
+    // the native queue prefixes the caption ("speaker: text" -> "text").
+    if (g_bridge.live &&
+        !g_bridge.live->category_label[category].load(std::memory_order_relaxed))
+        speaker.clear();
     const bool use_overlay =
         !g_bridge.live ||
         g_bridge.live->caption_render.load(std::memory_order_relaxed) != kCaptionNative;
@@ -350,7 +356,7 @@ void DeliverCaption(const CaptionRecord& record, uint32_t duration) {
     const uint64_t manager = ResolveSubtitleManager();
     if (manager && g_bridge.original) {
         bool faulted = false;
-        const std::string display = ComposeSubtitleText(record);
+        const std::string display = ComposeSubtitleText(speaker, record.text);
         const int result =
             CallSubtitleAdd(g_bridge.original, manager, duration, display.c_str(), &faulted);
         if (!faulted) {

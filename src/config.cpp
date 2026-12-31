@@ -481,7 +481,9 @@ bool LoadSettings(const std::filesystem::path& root, Settings* settings, std::st
         const std::wstring wide(name.begin(), name.end());
         const std::wstring show_key = L"show_" + wide;
         const std::wstring pos_key = L"pos_" + wide;
+        const std::wstring label_key = L"label_" + wide;
         settings->category_show[i] = ReadBool(path, show_key.c_str(), kDefaultCategoryShow[i]);
+        settings->category_label[i] = ReadBool(path, label_key.c_str(), kDefaultCategoryLabel[i]);
         const std::string raw = Lower(WideToUtf8(Trim(ReadIni(path, L"settings", pos_key.c_str()))));
         if (raw.empty()) {
             settings->category_pos[i] = kDefaultCategoryPosition[i];
@@ -621,6 +623,7 @@ bool SaveSettings(const std::filesystem::path& root, const Settings& settings, s
     for (int i = 0; i < kCaptionCategoryCount; ++i) {
         const std::string name = CaptionCategoryKey(i);
         entries.push_back(Entry{"show_" + name, settings.category_show[i] ? "1" : "0"});
+        entries.push_back(Entry{"label_" + name, settings.category_label[i] ? "1" : "0"});
         entries.push_back(Entry{"pos_" + name, CaptionPositionKey(settings.category_pos[i])});
         entries.push_back(Entry{"scale_" + name, std::to_string(settings.category_scale[i])});
         entries.push_back(Entry{"speaker_color_" + name, FormatColorHex(settings.category_speaker[i])});
@@ -734,6 +737,7 @@ void Publish(const Settings& settings, Live* live) {
     live->hotkey_vk.store(hotkey_vk, std::memory_order_relaxed);
     for (int i = 0; i < kCaptionCategoryCount; ++i) {
         live->category_show[i].store(settings.category_show[i], std::memory_order_relaxed);
+        live->category_label[i].store(settings.category_label[i], std::memory_order_relaxed);
         live->category_pos[i].store(settings.category_pos[i], std::memory_order_relaxed);
         live->category_scale[i].store(settings.category_scale[i], std::memory_order_relaxed);
         live->category_speaker[i].store(settings.category_speaker[i], std::memory_order_relaxed);
@@ -760,6 +764,7 @@ Settings Collect(const Live& live, const Settings& base) {
     result.menu_hotkey = HotkeyName(live.hotkey_vk.load(std::memory_order_relaxed));
     for (int i = 0; i < kCaptionCategoryCount; ++i) {
         result.category_show[i] = live.category_show[i].load(std::memory_order_relaxed);
+        result.category_label[i] = live.category_label[i].load(std::memory_order_relaxed);
         result.category_pos[i] = live.category_pos[i].load(std::memory_order_relaxed);
         result.category_scale[i] = live.category_scale[i].load(std::memory_order_relaxed);
         result.category_speaker[i] = live.category_speaker[i].load(std::memory_order_relaxed);
